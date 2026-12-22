@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Target, Plus } from 'lucide-react'
 import { GoalMeter } from './GoalPanel'
 import { goalStats, type Goal } from './goals'
@@ -43,13 +43,31 @@ type ProgressProps = {
   period: string
   cursor: string
   today: string
-  goal?: Goal
-  openGoals: () => void
+  goals: Goal[]
+  draggingOverGoal: boolean
+  openGoals: (id?: string) => void
   openDay: (date: string) => void
-  drop: { 'data-zone': string; 'data-date': string; 'data-over'?: boolean }
+  drop: (id: string) => { 'data-zone': string; 'data-date': string; 'data-over'?: boolean }
 }
 
-export function Progress({ tasks, period, week, cursor, today, goal, openGoals, openDay, drop }: ProgressProps) {
+export function Progress({ tasks, period, week, cursor, today, goals, draggingOverGoal, openGoals, openDay, drop }: ProgressProps) {
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const more = goals.length > 3
+  const expanded = more && (hovered || focused || draggingOverGoal)
+  const shown = expanded ? goals : goals.slice(0, 3)
+  useEffect(() => {
+    if (!expanded) return
+    list.current?.scrollTo(0, 0)
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setHovered(false)
+      setFocused(false)
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [expanded])
   const scheduled = tasks.filter(t => week.includes(t.date))
   const done = scheduled.filter(t => t.done).length
   const percent = scheduled.length ? Math.round(done / scheduled.length * 100) : 0
@@ -67,17 +85,31 @@ export function Progress({ tasks, period, week, cursor, today, goal, openGoals, 
         </svg>
         <b>{percent}<small>%</small></b>
       </div>
-      <div><h2>{period}进度</h2><p>已完成 {done} / {scheduled.length} 项</p></div>
+      <div><h2>{period}进度</h2><p><span>已完成 </span>{done} / {scheduled.length} 项</p></div>
     </div>
     <button className="day-summary" onClick={() => openDay(date)}>
       <strong>{dateLabel}待办 {remaining.length} 项<ChevronRight /></strong>
       <span>{remaining.length ? minutes ? '预计 ' + duration(minutes) : '暂未估时' :
         scheduled.some(t => t.date === date) ? '已全部完成' : '暂无安排'}</span>
     </button>
-    <button className="goal-summary" onClick={openGoals} {...(goal ? drop : {})}
-      title={goal ? goal.title + ' · 拖动任务到此处关联' : '创建目标'}>
-      <strong><Target /><span>{goal ? goal.title : '设定目标'}</span>{goal ? <ChevronRight /> : <Plus />}</strong>
-      {goal ? <GoalMeter goal={goal} stats={goalStats(goal, tasks, cursor)} /> : <span>关联任务，跟踪进度</span>}
-    </button>
+    <div className={'goal-summaries' + (more ? ' has-more' : '')}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') setHovered(true) }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={e => { if (e.target.matches(':focus-visible')) setFocused(true) }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}>
+      {!!goals.length && <div ref={list} className={'goal-list' + (expanded ? ' expanded-list' : '')} data-scroll={expanded || undefined}>
+        {shown.map(goal => <button className="goal-summary" key={goal.id}
+          onClick={() => openGoals(goal.id)} {...drop(goal.id)}
+          title={goal.title}>
+          <strong><Target /><span>{goal.title}</span></strong>
+          <GoalMeter goal={goal} stats={goalStats(goal, tasks, cursor)} />
+          <ChevronRight />
+        </button>)}
+      </div>}
+      {!goals.length && <button className="goal-empty" onClick={() => openGoals()}>
+        <strong><Target />设定目标<Plus /></strong>
+        <span>关联任务，跟踪进度</span>
+      </button>}
+    </div>
   </section>
 }

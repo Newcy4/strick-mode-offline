@@ -158,7 +158,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
         onClick={() => setSorting(!sorting)}>{sorting ? <Check /> : <GripVertical />}{sorting ? '完成排序' : '排序'}</button>}
       {!sorting && <button className="primary" onClick={() => setForm('new')}><Plus />新建目标</button>}
     </div>}>
-    {sorting && <p className="sort-hint">拖动左侧手柄调整顺序，首项会置顶到看板。</p>}
+    {sorting && <p className="sort-hint">拖动左侧手柄调整顺序，前三项会按顺序显示在周看板上。</p>}
     <div className={'goals' + (sorting ? ' sorting' : '')} data-zone="goals" data-date="" data-scroll>
       {goals.map((goal, index) => {
         const stats = goalStats(goal, tasks, cursor)

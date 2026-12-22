@@ -161,9 +161,10 @@ function App() {
     commit({ ...data, tasks: tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t) }, task.done ? '已标记为未完成' : '已完成「' + task.title + '」')
   }
   const { drag, start } = useDrag<Task>((task, date, before, zoneName) => {
-    if (zoneName === 'goal' && goals.length) {
-      if (task.goalId === goals[0].id) return
-      commit({ ...data, tasks: tasks.map(t => t.id === task.id ? occurrence(t, { goalId: goals[0].id }) : t) }, '已关联「' + goals[0].title + '」')
+    if (zoneName.startsWith('goal:')) {
+      const goal = goals.find(g => 'goal:' + g.id === zoneName)
+      if (!goal || task.goalId === goal.id) return
+      commit({ ...data, tasks: tasks.map(t => t.id === task.id ? occurrence(t, { goalId: goal.id }) : t) }, '已关联「' + goal.title + '」')
       setDrawer(false)
       return
     }
@@ -295,8 +296,9 @@ function App() {
         <button className="primary" title="新建任务 (N)" onClick={() => add(cursor)}><Plus /><span>新建任务</span></button>
       </header>
       {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
-      {weekly && <Progress tasks={tasks} week={week} period={period} cursor={cursor} today={today} goal={goals[0]}
-        openGoals={() => setGoalPanel({ id: goals[0]?.id })} openDay={setDetail} drop={zone('goal', '')} />}
+      {weekly && <Progress tasks={tasks} week={week} period={period} cursor={cursor} today={today} goals={goals}
+        draggingOverGoal={drag?.target?.zone.startsWith('goal:') ?? false}
+        openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
       <nav className="filters">
         <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
         {categories.map(c => <button key={c} className={c} aria-pressed={category === c} onClick={() => setCategory(c)}><i />{labels[c]}</button>)}
@@ -334,7 +336,7 @@ function App() {
         <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
-        <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到置顶目标上即可关联，任务日期保持不变。</p>
+        <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>
       </div>
