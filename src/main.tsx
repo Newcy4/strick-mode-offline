@@ -12,6 +12,7 @@ import {
   type Task, type View,
 } from './planner'
 import { categoryOptions, type Category } from './categories'
+import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
 import { Dialog } from './Dialog'
 import { GoalPanel } from './GoalPanel'
@@ -39,6 +40,7 @@ function App() {
   const [draft, setDraft] = useState<RepeatDraft>()
   const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
   const [storageError, setStorageError] = useState(initial === null)
+  const canPersist = useRef(initial !== null)
   const history = useRef<Planner[]>([])
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
@@ -71,13 +73,13 @@ function App() {
   const notify = (text: string, undo = true) => setNotice({ text, undo })
 
   useEffect(() => {
-    if (initial === null) return
+    if (!canPersist.current) return
     try {
       const json = JSON.stringify(stored)
       if (localStorage.getItem(storageKey) !== json) localStorage.setItem(storageKey, json)
       setStorageError(false)
     } catch { setStorageError(true) }
-  }, [stored, initial])
+  }, [stored])
   useEffect(() => {
     const tick = setInterval(() => {
       const next = dateKey()
@@ -90,6 +92,7 @@ function App() {
       if (e.key !== storageKey || e.newValue === null) return
       const data = readPlanner()
       if (data) {
+        canPersist.current = true
         setData(data)
         history.current = []
         setNotice(undefined)
@@ -122,6 +125,23 @@ function App() {
     history.current = [...history.current.slice(-39), stored]
     setData(next)
     notify(text)
+  }
+  function restore(next: Planner) {
+    // Write the complete snapshot first. A failed write leaves the UI and history intact.
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch { return false }
+    canPersist.current = true
+    history.current = []
+    setData(next)
+    setStorageError(false)
+    setCategory('all')
+    setHideDone(false)
+    setFinishing([])
+    setSettings(false)
+    setDrawer(false)
+    notify('已导入备份，当前看板数据已替换', false)
+    return true
   }
   function undo() {
     const last = history.current.pop()
@@ -391,7 +411,11 @@ function App() {
       </button>
       {order.unsaved && <p role="alert">浏览器未能保存排序偏好，本次页面仍可使用。</p>}
       <div className="options">
-        <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
+        <h3>本地数据</h3>
+        <p>数据保存在当前浏览器。导入前建议先导出一份备份。</p>
+      </div>
+      <BackupImport restore={restore} />
+      <div className="options">
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>

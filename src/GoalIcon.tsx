@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Target, X } from 'lucide-react'
 import { Swatches } from './CategorySettings'
-import type { GoalIcon } from './goals'
+import { emojiPattern, type GoalIcon } from './goals'
 
 const sections = {
   常用: '🎯目标 ⭐星星 🔥坚持 🏆奖杯 🚀出发 💡灵感 📚阅读 💪力量 💰存钱 🌱成长 ❤️爱好 ✅完成 🏠家园 🎁奖励 🌈彩虹',
@@ -17,9 +17,6 @@ const choices = tabs.flatMap(tab => sections[tab].split(' ').map(pair => {
   const name = pair.match(/[一-龥]+$/)![0]
   return { tab, name, emoji: pair.slice(0, -name.length) }
 }))
-
-// Accept one emoji, including flags, skin tones and joined sequences.
-const emojiPattern = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u
 
 export function GoalSymbol({ icon, complete }: { icon?: GoalIcon; complete?: boolean }) {
   const symbol = icon?.emoji || (complete ? <Check /> : <Target />)

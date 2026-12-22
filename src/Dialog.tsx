@@ -10,7 +10,11 @@ export function Dialog({ title, close, children, action }: DialogProps) {
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e => {
+  return <dialog ref={ref} aria-label={title} onCancel={e => {
+    // Escape dismisses only the top dialog, even when nested in settings.
+    e.stopPropagation()
+    close()
+  }} onClick={e => {
     if (e.target === e.currentTarget) close()
   }}>
     <div className="dialog-inner">

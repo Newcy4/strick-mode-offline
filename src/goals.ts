@@ -4,6 +4,9 @@ import { dateKey, examples, weekOf, type Task } from './planner'
 
 export const cycleNames = { week: '每周', month: '每月', total: '长期' }
 export type Cycle = keyof typeof cycleNames
+// Accept one emoji, including flags, skin tones and joined sequences.
+export const emojiPattern = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u
+
 export type GoalIcon = { emoji?: string; tone: Tone }
 export type Goal = {
   icon?: GoalIcon

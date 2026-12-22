@@ -197,6 +197,19 @@ textarea { resize: vertical; min-height: 70px; }
 footer { gap: 8px; margin-top: 18px; }
 .quiet { margin-left: auto; height: 38px; padding: 0 13px; }
 .danger:hover:enabled { color: #b14040; background: #fdf0ed; }
+.backup-drop { width: 100%; white-space: normal; padding: 14px 10px; margin-bottom: 12px; gap: 12px; border: 1px dashed var(--outline); background: var(--pale); color: var(--accent); font-weight: 550; }
+.backup-drop>* { pointer-events: none; }
+.backup-drop svg { width: 21px; height: 21px; }
+.backup-drop small { display: block; font-weight: 400; margin-top: 4px; color: var(--caption); }
+.backup-drop:hover,.backup-drop[data-dragging] { border-color: var(--accent); background: var(--wash); }
+.backup-drop[data-dragging] { border-style: solid; box-shadow: inset 0 0 0 1px var(--accent); }
+.backup-error { margin: 0 0 12px; display: flex; gap: 6px; align-items: start; color: #aa3737; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.backup-info { padding: 14px 10px; background: var(--pale); border-radius: 10px; }
+.backup-info strong { display: flex; align-items: center; padding: 0 4px 12px; gap: 7px; overflow-wrap: anywhere; color: var(--accent); }
+.backup-info div { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--track); padding-top: 12px; text-align: center; color: var(--caption); font-size: 12px; }
+.backup-info b { display: block; font-size: 18px; margin-bottom: 3px; color: var(--heading); }
+.backup-warning { margin: 16px 0; line-height: 1.75; font-size: 13px; color: #515a56; }
+.backup-warning strong { display: block; margin-bottom: 4px; color: #aa3737; }
 .options h3 { font-size: 14px; margin: 20px 0 8px; }
 .options p { color: #707875; line-height: 1.7; font-size: 13px; margin-bottom: 12px; }
 .options a { margin-right: 8px; color: var(--accent); }
@@ -587,8 +600,8 @@ dialog:has(.goals) { width: min(510px,94vw); }
 .category-add { width: 100%; color: var(--accent); background: var(--pale); margin-top: 14px; height: 38px; }
 .category-add:hover { background: var(--wash); }
 .category-destination { width: 100%; font: inherit; color: inherit; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 9px; }
-.primary.delete-category { background: #b14040; color: white; }
-.primary.delete-category:hover:enabled { background: #943333; }
+.primary:is(.delete-category,.overwrite) { background: #b14040; color: white; }
+.primary:is(.delete-category,.overwrite):hover:enabled { background: #943333; }
 @media (max-width: 472px) {
   .field .category-choices button { min-width: calc((100% - 10px) / 3); gap: 4px; }
 }
