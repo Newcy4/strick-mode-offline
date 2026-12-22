@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus } from 'lucide-react'
+import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
-import { categoryOptions, type CustomCategory } from './categories'
+import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
 import { addDays, weekday, weekOf, type Task } from './planner'
 import { Dialog } from './Dialog'
@@ -12,7 +12,7 @@ import type { Goal, Planner } from './goals'
 
 type EditorProps = {
   data: Planner
-  saveCategories: (next: CustomCategory[]) => void
+  saveCategories: (next: Planner) => void
   cursor: string
   draft?: RepeatDraft
   saveRule: (rule: WeeklyRule, previous?: WeeklyRule) => void
@@ -27,10 +27,12 @@ type EditorProps = {
 export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, today, close, save, remove }: EditorProps) {
   const { goals, customCategories } = data
   const categories = categoryOptions(customCategories)
-  const [customizing, setCustomizing] = useState(false)
+  const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
   const [task, setTask] = useState(initial)
   const category = categories.some(c => c.id === task.category) ? task.category : 'work'
-  const previous = draft?.previous
+  // A category transfer can update the rule while its editor stays open.
+  const original = draft?.previous
+  const previous = original && data.rules.find(r => r.id === original.id && r.start === original.start)
   const schedule = previous?.schedule
   const goal = goals.find(g => g.id === task.goalId)
   const [pattern, setPattern] = useState<Pattern>(schedule && 'days' in schedule ? 'days' : draft ? 'count' : 'once')
@@ -62,12 +64,16 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
     }}>
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
-      <div className="field"><strong>分类</strong>
+      <div className="field">
+        <strong>分类
+          <button type="button" className="icon manage-categories" title="管理分类" aria-label="管理分类" aria-haspopup="dialog"
+            onClick={() => setCategoryDialog('manage')}><Settings /></button>
+        </strong>
         <div className="choices category-choices">
           {categories.map(c => <button key={c.id} type="button" className={c.tone} aria-pressed={category === c.id}
             onClick={() => update({ category: c.id })}><i />{c.label}</button>)}
           <button type="button" className="customize-category" aria-haspopup="dialog"
-            onClick={() => setCustomizing(true)}><Plus />自定义</button>
+            onClick={() => setCategoryDialog('create')}><Plus />自定义</button>
         </div>
       </div>
       {task.repeat ? <p className="goal-hint">重复任务 · 编辑或删除仅影响这一次。整组修改请打开任务池的「重复任务」。</p> :
@@ -132,10 +138,11 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   </Dialog>
   return <>
     {editor}
-    {customizing && <CategorySettings data={data} close={() => setCustomizing(false)} save={(next, created) => {
-      saveCategories(next)
-      if (created) update({ category: created })
-      setCustomizing(false)
-    }} />}
+    {categoryDialog && <CategorySettings mode={categoryDialog} data={data} selected={category}
+      close={() => setCategoryDialog(undefined)} save={(next, selected) => {
+        saveCategories(next)
+        update({ category: selected })
+        setCategoryDialog(undefined)
+      }} />}
   </>
 }

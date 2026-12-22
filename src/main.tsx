@@ -44,6 +44,7 @@ function App() {
   const category = categories.some(c => c.id === filter) ? filter : 'all'
   const categoryFor = (id: Category) => categories.find(c => c.id === id) ?? categories[0]
   const [hideDone, setHideDone] = useState(false)
+  const [finishing, setFinishing] = useState<Task[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
@@ -59,7 +60,8 @@ function App() {
   const { tasks, goals } = data
   const isInPeriod = (date: string) => weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
   const period = (isInPeriod(today) ? '本' : '该') + (weekly ? '周' : '月')
-  const visible = tasks.filter(t => (category === 'all' || t.category === category) && !(hideDone && t.done))
+  const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
+    (!hideDone || !t.done || finishing.some(item => item.id === t.id)))
   const pool = stackPool(scopedPool(tasks, cursor))
   const demoCount = tasks.filter(t => t.demo).length
   const notify = (text: string, undo = true) => setNotice({ text, undo })
@@ -169,6 +171,11 @@ function App() {
     setEditing(undefined)
   }
   function toggle(task: Task) {
+    // Persist immediately, but keep each card mounted long enough to show the check.
+    if (hideDone && !task.done && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setFinishing(items => [...items, task])
+      setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
+    }
     commit({ ...data, tasks: tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t) }, task.done ? '已标记为未完成' : '已完成「' + task.title + '」')
   }
   const { drag, start } = useDrag<Task>((task, date, before, zoneName) => {
@@ -331,7 +338,7 @@ function App() {
         </button>
       </nav>
       <div className="board-scroll" data-scroll ref={board}>
-        <div className={weekly ? 'week-board' : 'month-board'}>
+        <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
           {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
           {dates.map(day)}
         </div>
@@ -353,7 +360,7 @@ function App() {
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
     {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule}
-      saveCategories={customCategories => commit({ ...stored, customCategories }, '已更新分类')}
+      saveCategories={next => commit(next, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => { commit(deleteOnce(data, editing), editing.repeat ? '已删除本次任务' : '已删除任务'); closeEditor() }} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
