@@ -25,8 +25,8 @@ type EditorProps = {
 }
 
 export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, today, close, save, remove }: EditorProps) {
-  const { goals, customCategories } = data
-  const categories = categoryOptions(customCategories)
+  const { goals } = data
+  const categories = categoryOptions(data)
   const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
   const [task, setTask] = useState(initial)
   const category = categories.some(c => c.id === task.category) ? task.category : 'work'
@@ -139,6 +139,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   return <>
     {editor}
     {categoryDialog && <CategorySettings mode={categoryDialog} data={data} selected={category}
+      reorder={categoryOrder => saveCategories({ ...data, categoryOrder })}
       close={() => setCategoryDialog(undefined)} save={(next, selected) => {
         saveCategories(next)
         update({ category: selected })

@@ -26,7 +26,7 @@ export function report(data: Planner, date: string, weekly: boolean) {
   const all = group('all', '全部安排', tasks)
   const days = dates.map(d => group(d, monthNumber(d) + '月' + dayNumber(d) + '日', tasks.filter(t => t.date === d)))
   const active = days.filter(day => day.done)
-  const byCategory = categoryOptions(data.customCategories).map(c => ({
+  const byCategory = categoryOptions(data).map(c => ({
     ...group(c.id, c.label, tasks.filter(t => t.category === c.id)), tone: c.tone,
   }))
   const byGoal = data.goals.map(g => ({

@@ -1,5 +1,5 @@
 import type { WeeklyRule } from './repeats'
-import { categoryOptions, tones, type CustomCategory, type Tone } from './categories'
+import { categoryOptions, tones, type CategoryConfig, type Tone } from './categories'
 import { dateKey, examples, weekOf, type Task } from './planner'
 
 export const cycleNames = { week: '每周', month: '每月', total: '长期' }
@@ -16,8 +16,7 @@ export type Goal = {
   demo?: boolean
 }
 
-export type Planner = {
-  customCategories?: CustomCategory[]
+export type Planner = CategoryConfig & {
   tasks: Task[]
   rules: WeeklyRule[]
   skipped: string[]
@@ -64,7 +63,7 @@ export function readPlanner(): Planner | null {
     data.skipped ??= []
     if (data.customCategories && (!Array.isArray(data.customCategories) ||
         !data.customCategories.every(c => c.id.startsWith('custom-') && c.label && Object.hasOwn(tones, c.tone)))) return null
-    const categories = categoryOptions(data.customCategories).map(c => c.id)
+    const categories = categoryOptions(data).map(c => c.id)
     if (Array.isArray(data.skipped) && Array.isArray(data.rules) && data.rules.every(r => categories.includes(r.template.category)) &&
         Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
         Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) return data

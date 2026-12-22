@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   categoryOptions,
   tones,
   type Category,
+  type CategoryOption,
   type CustomCategory,
   type Tone,
 } from "./categories";
 import type { Planner } from "./goals";
+import { useDrag } from "./drag";
 import { Dialog } from "./Dialog";
 
 export function Swatches({
@@ -39,10 +41,47 @@ type Props = {
   data: Planner;
   selected: Category;
   close: () => void;
+  reorder: (order: Category[]) => void;
   save: (next: Planner, selected: Category) => void;
 };
 
-export function CategorySettings({ mode, data, selected, close, save }: Props) {
+function CategorySort({ categories, reorder }: {
+  categories: CategoryOption[];
+  reorder: Props["reorder"];
+}) {
+  function move(item: CategoryOption, index: number) {
+    if (index < 0 || index >= categories.length || categories[index].id === item.id) return;
+    const ids = categories.map((c) => c.id).filter((id) => id !== item.id);
+    ids.splice(index, 0, item.id);
+    reorder(ids);
+  }
+  const { drag, start } = useDrag<CategoryOption>((item, _date, before) => {
+    const rest = categories.filter((c) => c.id !== item.id);
+    move(item, before ? rest.findIndex((c) => c.id === before) : rest.length);
+  });
+  return <>
+    <p className="sort-hint">拖动左侧手柄，同步调整看板和任务编辑器中的分类顺序。</p>
+    <div className="category-list category-sort" data-zone="categories" data-date="" data-scroll
+      data-end={drag?.target && !drag.target.before || undefined}>
+      {categories.map((c, index) => (
+        <div key={c.id} data-sort-id={c.id}
+          className={[c.tone, drag?.task.id === c.id && "source", drag?.target?.before === c.id && "insert-before"].filter(Boolean).join(" ")}>
+          <button className="sort-handle" aria-label={"移动分类 " + c.label}
+            onPointerDown={(e) => start(e, c)} onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              move(c, index + (e.key === "ArrowUp" ? -1 : 1));
+            }}><GripVertical /></button>
+          <i />{c.label}
+          {!c.id.startsWith("custom-") && <small>预设</small>}
+        </div>
+      ))}
+    </div>
+    {drag && <div className={"ghost " + drag.task.tone} style={{ left: drag.x, top: drag.y }}>{drag.task.label}</div>}
+  </>;
+}
+
+export function CategorySettings({ mode, data, selected, close, save, reorder }: Props) {
   const custom = data.customCategories ?? [];
   const [action, setAction] = useState<"create" | "manage" | "edit" | "delete">(
     mode,
@@ -52,7 +91,9 @@ export function CategorySettings({ mode, data, selected, close, save }: Props) {
   const [name, setName] = useState("");
   const [tone, setTone] = useState<Tone>("teal");
   const [destination, setDestination] = useState("");
-  const options = categoryOptions(custom).filter((c) => c.id !== current?.id);
+  const categories = categoryOptions(data);
+  const options = categories.filter((c) => c.id !== current?.id);
+  const [sorting, setSorting] = useState(false);
   const label = name.trim();
   const duplicate =
     label === "全部" ||
@@ -71,34 +112,39 @@ export function CategorySettings({ mode, data, selected, close, save }: Props) {
   const back = () => setAction("manage");
   if (action === "manage" || (action !== "create" && !current)) {
     return (
-      <Dialog title="管理自定义分类" close={close}>
-        <div className="category-list">
-          {custom.map((c) => (
-            <div key={c.id} className={c.tone}>
-              <button
-                aria-label={"编辑分类 " + c.label}
-                onClick={() => open("edit", c)}
-              >
-                <i />
-                {c.label}
-                <Pencil />
-              </button>
-              <button
-                className="icon danger"
-                aria-label={"删除分类 " + c.label}
-                title="删除分类"
-                onClick={() => open("delete", c)}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-          {!custom.length && <p className="empty">还没有自定义分类</p>}
-        </div>
-        <button className="category-add" onClick={() => open("create")}>
-          <Plus />
-          新建分类
-        </button>
+      <Dialog title={sorting ? "分类排序" : "管理自定义分类"} close={close}
+        action={<button className="sort-toggle" aria-pressed={sorting} onClick={() => setSorting(!sorting)}>
+          {sorting ? <Check /> : <GripVertical />}{sorting ? "完成排序" : "排序"}
+        </button>}>
+        {sorting ? <CategorySort categories={categories} reorder={reorder} /> : <>
+          <div className="category-list">
+            {categories.filter((c): c is CustomCategory => c.id.startsWith("custom-")).map((c) => (
+              <div key={c.id} className={c.tone}>
+                <button
+                  aria-label={"编辑分类 " + c.label}
+                  onClick={() => open("edit", c)}
+                >
+                  <i />
+                  {c.label}
+                  <Pencil />
+                </button>
+                <button
+                  className="icon danger"
+                  aria-label={"删除分类 " + c.label}
+                  title="删除分类"
+                  onClick={() => open("delete", c)}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+            {!custom.length && <p className="empty">还没有自定义分类</p>}
+          </div>
+          <button className="category-add" onClick={() => open("create")}>
+            <Plus />
+            新建分类
+          </button>
+        </>}
       </Dialog>
     );
   }
@@ -114,6 +160,7 @@ export function CategorySettings({ mode, data, selected, close, save }: Props) {
       save(
         {
           ...data,
+          categoryOrder: options.map((option) => option.id),
           customCategories: custom.filter((c) => c.id !== category.id),
           tasks: data.tasks.map((t) =>
             t.category === category.id ? { ...t, category: next } : t,

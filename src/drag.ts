@@ -3,13 +3,16 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 type Target = { zone: string; date: string; before?: string }
 type Drag<T> = { task: T; x: number; y: number; target?: Target }
 
-function locate(x: number, y: number, id: string): Target | undefined {
+function locate(x: number, y: number, id: string, group?: string): Target | undefined {
   const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-zone]')
   if (!zone) return
   const cards = [...zone.querySelectorAll<HTMLElement>('[data-task], [data-sort-id]')]
   const before = cards.find(card => {
+    if ((card.dataset.task ?? card.dataset.sortId) === id) return false
+    // Clamp the insertion line to the dragged card's group in ordered lists.
+    if (zone.dataset.date && group && card.dataset.group && group !== card.dataset.group) return group < card.dataset.group
     const box = card.getBoundingClientRect()
-    return (card.dataset.task ?? card.dataset.sortId) !== id && y < box.top + box.height / 2
+    return y < box.top + box.height / 2
   })
   return { zone: zone.dataset.zone!, date: zone.dataset.date!, before: before?.dataset.task ?? before?.dataset.sortId }
 }
@@ -69,7 +72,7 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
       }
       edge = next
       if (edge && performance.now() - entered > 220) edge.el.scrollBy(edge.dx, edge.dy)
-      const target = locate(x, y, task.id)
+      const target = locate(x, y, task.id, card.dataset.group)
       if (last?.x !== x || last.y !== y || last.target?.zone !== target?.zone || last.target?.before !== target?.before) {
         last = { task, x, y, target }
         setDrag(last)
@@ -105,7 +108,7 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
     }
     function drop(e: globalThis.PointerEvent) {
       if (pointerId !== e.pointerId) return
-      const target = active && locate(e.clientX, e.clientY, task.id)
+      const target = active && locate(e.clientX, e.clientY, task.id, card.dataset.group)
       cleanup()
       if (target) onMove(task, target.date, target.before, target.zone)
     }

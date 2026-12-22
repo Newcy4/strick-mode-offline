@@ -22,6 +22,8 @@ import { RepeatManager, type RepeatDraft } from './RepeatTasks'
 import { deleteOnce, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
+import { useTaskOrder } from './preferences'
+import { useTaskMotion } from './useTaskMotion'
 import './styles.css'
 import './statistics.css'
 import './themes.css'
@@ -29,6 +31,8 @@ import './themes.css'
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 function App() {
   const appearance = useTheme()
+  const order = useTaskOrder()
+  const captureMotion = useTaskMotion()
   const [initial] = useState(readPlanner)
   const [stored, setData] = useState<Planner>(initial ?? { tasks: [], goals: [], rules: [], skipped: [] })
   const [manager, setManager] = useState<{ goalId?: string }>()
@@ -40,7 +44,7 @@ function App() {
   const [cursor, setCursor] = useState(today)
   const [view, setView] = useState<View>('week')
   const [filter, setCategory] = useState<Category | 'all'>('all')
-  const categories = categoryOptions(stored.customCategories)
+  const categories = categoryOptions(stored)
   const category = categories.some(c => c.id === filter) ? filter : 'all'
   const categoryFor = (id: Category) => categories.find(c => c.id === id) ?? categories[0]
   const [hideDone, setHideDone] = useState(false)
@@ -170,9 +174,19 @@ function App() {
     if (task.date) setDrawer(false)
     setEditing(undefined)
   }
+  function forDay(list: Task[], date: string, inDetail = false) {
+    const items = list.filter(t => t.date === date)
+    if (!date || !order.pendingFirst || (hideDone && !inDetail)) return items
+    // The saved manual order remains the tie-breaker in both groups.
+    const rank = (t: Task) => Number(t.done && (inDetail || !finishing.some(item => item.id === t.id)))
+    return items.sort((a, b) => rank(a) - rank(b))
+  }
   function toggle(task: Task) {
-    // Persist immediately, but keep each card mounted long enough to show the check.
-    if (hideDone && !task.done && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const leavesPreview = !weekly && order.pendingFirst && visible.filter(t => t.date === task.date && !t.done).length > 3
+    if (animate && order.pendingFirst && (detail || !hideDone)) captureMotion(task, !!detail)
+    // Persist immediately, but keep each disappearing card mounted for its check.
+    if (animate && !task.done && (hideDone || leavesPreview)) {
       setFinishing(items => [...items, task])
       setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
     }
@@ -186,6 +200,9 @@ function App() {
       setDrawer(false)
       return
     }
+    // The visual boundary before the first completed card is the end of the
+    // pending group, regardless of where that completed card sits in storage.
+    if (order.pendingFirst && date && !task.done && before && tasks.find(t => t.id === before)?.done) before = undefined
     // Reordering within the pool moves a whole stack. Scheduling draws one copy.
     const copies = !date && !task.date ? pool.find(stack => stack.task.id === task.id)?.copies : undefined
     const next = copies
@@ -193,8 +210,8 @@ function App() {
       : move(tasks, task.id, date, before).map(t =>
           t.id === task.id && task.repeat && task.date !== date ? occurrence(t, {}) : t)
     if (task.date === date) {
-      const order = (list: Task[]) => list.filter(t => t.date === date).map(t => t.id).join(',')
-      if (order(tasks) === order(next)) return
+      const ids = (list: Task[]) => forDay(list, date, true).map(t => t.id).join(',')
+      if (ids(tasks) === ids(next)) return
     }
     commit({ ...data, tasks: next }, task.date === date ? '已调整顺序' : date ? '已安排到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已移回任务池')
     setDrawer(false)
@@ -232,7 +249,9 @@ function App() {
     const inPool = mode === 'pool'
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
-      <article data-task={t.id} className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
+      <article data-task={t.id} data-group={order.pendingFirst ? Number(t.done) : undefined}
+        data-leaving={compact && order.pendingFirst && finishing.some(item => item.id === t.id) || undefined}
+        className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
         title={t.title + (goal ? '\n目标 · ' + goal.title : '') + (t.notes ? '\n' + t.notes : '')}
         onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
         {inPool && <GripVertical className="grip" />}
@@ -254,7 +273,7 @@ function App() {
   }
 
   function day(date: string) {
-    const list = visible.filter(t => t.date === date)
+    const list = forDay(visible, date)
     const name = (weekly ? 'day' : 'month') + date
     const outside = !weekly && !isInPeriod(date)
     const shown = weekly ? list : list.slice(0, 3)
@@ -348,7 +367,7 @@ function App() {
       openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
     {detail && <Dialog title={monthNumber(detail) + '月' + dayNumber(detail) + '日 周' + weekdays[weekday(detail)]} close={() => setDetail('')}>
       <div className="detail-list" {...zone('detail' + detail, detail)} data-scroll>
-        {tasks.filter(t => t.date === detail).map(t => card(t, 'detail'))}
+        {forDay(tasks, detail, true).map(t => card(t, 'detail'))}
         {line('detail' + detail)}
         <button className="add-here" onClick={() => add(detail)}><Plus />添加任务</button>
         {drag && <div className={'ghost ' + categoryFor(drag.task.category).tone} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
@@ -365,6 +384,12 @@ function App() {
       remove={() => { commit(deleteOnce(data, editing), editing.repeat ? '已删除本次任务' : '已删除任务'); closeEditor() }} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <ThemePicker {...appearance} />
+      <button className="board-switch" role="switch" aria-checked={order.pendingFirst} aria-label="优先显示未完成"
+        onClick={order.toggle}>
+        <span><strong>优先显示未完成</strong><small>每天的已完成任务自动排到下方，关闭后恢复手动顺序。</small></span>
+        <i aria-hidden="true" />
+      </button>
+      {order.unsaved && <p role="alert">浏览器未能保存排序偏好，本次页面仍可使用。</p>}
       <div className="options">
         <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
