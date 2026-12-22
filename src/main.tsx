@@ -3,33 +3,29 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight,
   Clock3, Coffee, Columns3, Dumbbell, Eye, EyeOff, GripVertical, Inbox, Menu,
-  PanelLeftClose, PanelLeftOpen, Plus, Settings2, StickyNote, Undo2, X,
+  PanelLeftClose, PanelLeftOpen, Plus, Settings2, StickyNote, Target, Undo2, X,
 } from 'lucide-react'
 import {
-  addDays, categories, dateKey, dayNumber, duration, examples, key, labels,
+  addDays, categories, dateKey, dayNumber, duration, labels,
   monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
   type Category, type Task, type View,
 } from './planner'
-import { Editor, Dialog } from './Editor'
+import { Editor } from './Editor'
+import { Dialog } from './Dialog'
+import { GoalPanel } from './GoalPanel'
+import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
 import { useDrag } from './drag'
 import './styles.css'
 
 const icons = { work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
-function readTasks() {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return examples(dateKey())
-    const data: Task[] = JSON.parse(raw)
-    if (Array.isArray(data) && data.every(t => categories.includes(t.category) && typeof t.date === 'string')) return data
-  } catch { /* Keep the original storage intact if it cannot be read. */ }
-  return null
-}
 function App() {
-  const [initial] = useState(readTasks)
-  const [tasks, setTasks] = useState(initial ?? [])
+  const [initial] = useState(readPlanner)
+  const [data, setData] = useState<Planner>(initial ?? { tasks: [], goals: [] })
+  const { tasks, goals } = data
+  const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
   const [storageError, setStorageError] = useState(initial === null)
-  const history = useRef<Task[][]>([])
+  const history = useRef<Planner[]>([])
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
   const [view, setView] = useState<View>('week')
@@ -55,17 +51,18 @@ function App() {
   useEffect(() => {
     if (initial === null) return
     try {
-      localStorage.setItem(key, JSON.stringify(tasks))
+      const json = JSON.stringify(data)
+      if (localStorage.getItem(storageKey) !== json) localStorage.setItem(storageKey, json)
       setStorageError(false)
     } catch { setStorageError(true) }
-  }, [tasks, initial])
+  }, [data, initial])
   useEffect(() => {
     const tick = setInterval(() => setToday(dateKey()), 30000)
     function sync(e: StorageEvent) {
-      if (e.key !== key || e.newValue === null) return
-      const data = readTasks()
+      if (e.key !== storageKey || e.newValue === null) return
+      const data = readPlanner()
       if (data) {
-        setTasks(data)
+        setData(data)
         history.current = []
         setNotice(undefined)
       }
@@ -93,39 +90,45 @@ function App() {
     })
   }
   useEffect(() => { if (weekly) navigate(cursor) }, [view])
-  function commit(next: Task[], text: string) {
-    history.current = [...history.current.slice(-39), tasks]
-    setTasks(next)
+  function commit(next: Planner, text: string) {
+    history.current = [...history.current.slice(-39), data]
+    setData(next)
     notify(text)
   }
   function undo() {
     const last = history.current.pop()
     if (last) {
-      setTasks(last)
+      setData(last)
       notify('已撤销', false)
     }
   }
-  function add(date: string) {
-    setEditing({ id: '', date, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category })
+  function add(date: string, goalId?: string) {
+    setEditing({ id: '', date, goalId, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category })
   }
   function save(task: Task) {
     const next = task.id ? tasks.map(t => t.id === task.id ? task : t) : [...tasks, { ...task, id: crypto.randomUUID() }]
-    commit(next, !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
+    commit({ tasks: next, goals }, !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
     if (task.date && !isInPeriod(task.date)) navigate(task.date)
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
     setEditing(undefined)
   }
   function toggle(task: Task) {
-    commit(tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t), task.done ? '已标记为未完成' : '已完成「' + task.title + '」')
+    commit({ tasks: tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t), goals }, task.done ? '已标记为未完成' : '已完成「' + task.title + '」')
   }
-  const { drag, start } = useDrag((task, date, before) => {
+  const { drag, start } = useDrag((task, date, before, zoneName) => {
+    if (zoneName === 'goal' && goals.length) {
+      if (task.goalId === goals[0].id) return
+      commit({ goals, tasks: tasks.map(t => t.id === task.id ? { ...t, goalId: goals[0].id } : t) }, '已关联「' + goals[0].title + '」')
+      setDrawer(false)
+      return
+    }
     const next = move(tasks, task.id, date, before)
     if (task.date === date) {
       const order = (list: Task[]) => list.filter(t => t.date === date).map(t => t.id).join(',')
       if (order(tasks) === order(next)) return
     }
-    commit(next, task.date === date ? '已调整顺序' : date ? '已安排到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已移回任务池')
+    commit({ tasks: next, goals }, task.date === date ? '已调整顺序' : date ? '已安排到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已移回任务池')
     setDrawer(false)
     if (date && !isInPeriod(date)) navigate(date)
     if (date && category !== 'all' && task.category !== category) setCategory('all')
@@ -133,7 +136,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || settings || detail || drag || e.isComposing) return
+      if (editing || goalPanel || settings || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -155,18 +158,23 @@ function App() {
   }
   function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail') {
     const Icon = icons[t.category]
+    const goal = goals.find(g => g.id === t.goalId)
     const compact = mode === 'month'
     const inPool = mode === 'pool'
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
       <article data-task={t.id} className={['card', mode, t.category, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
-        title={t.title + (t.notes ? '\n' + t.notes : '')}
+        title={t.title + (goal ? '\n目标 · ' + goal.title : '') + (t.notes ? '\n' + t.notes : '')}
         onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
         {inPool && <GripVertical className="grip" />}
         <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
         {!compact && <div className="tag"><Icon />{labels[t.category]}</div>}
-        {!compact && !!t.minutes && <div className="duration"><Clock3 />{duration(t.minutes)}</div>}
-        {!compact && !inPool && t.notes && <StickyNote className="note" />}
+        {!compact && !!t.minutes && <div className="duration"><Clock3 />{t.minutes % 60 ? t.minutes + ' 分钟' : duration(t.minutes)}</div>}
+        {!compact && (goal || (!inPool && t.notes)) && <div className="card-marks">
+          {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><Target /></button>}
+          {!inPool && t.notes && <StickyNote />}
+        </div>}
         {!inPool && <button className="tick" aria-label={(t.done ? '取消完成 ' : '完成 ') + t.title}
           aria-pressed={t.done} onPointerDown={e => e.stopPropagation()}
           onClick={e => { e.stopPropagation(); toggle(t) }}><Check /></button>}
@@ -235,11 +243,13 @@ function App() {
         <button className="primary" title="新建任务 (N)" onClick={() => add(cursor)}><Plus /><span>新建任务</span></button>
       </header>
       {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
-      {weekly && <Progress tasks={tasks.filter(t => isInPeriod(t.date))} period={period} />}
+      {weekly && <Progress tasks={tasks} week={week} period={period} cursor={cursor} today={today} goal={goals[0]}
+        openGoals={() => setGoalPanel({})} openDay={setDetail} drop={zone('goal', '')} />}
       <nav className="filters">
         <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
         {categories.map(c => <button key={c} className={c} aria-pressed={category === c} onClick={() => setCategory(c)}><i />{labels[c]}</button>)}
         <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!history.current.length} onClick={undo}><Undo2 /></button>
+        <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
         <button className="visibility" aria-pressed={hideDone} title={hideDone ? '显示已完成' : '隐藏已完成'} onClick={() => setHideDone(!hideDone)}>
           {hideDone ? <EyeOff /> : <Eye />}<span>{hideDone ? '显示已完成' : '隐藏已完成'}</span>
         </button>
@@ -260,14 +270,16 @@ function App() {
       </div>
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
-    {editing && <Editor initial={editing} today={today} close={() => setEditing(undefined)} save={save}
-      remove={() => { commit(tasks.filter(t => t.id !== editing.id), '已删除任务'); setEditing(undefined) }} />}
+    {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
+      editTask={setEditing} toggle={toggle} addTask={goalId => add(cursor, goalId)} />}
+    {editing && <Editor goals={goals} newGoal={goal => commit({ tasks, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={() => setEditing(undefined)} save={save}
+      remove={() => { commit({ goals, tasks: tasks.filter(t => t.id !== editing.id) }, '已删除任务'); setEditing(undefined) }} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <div className="options">
-        <h3>本地数据</h3><p>任务只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
-        <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(tasks, null, 2))} download={'strick-mode-' + today + '.json'}>导出全部任务</a>
-        {demoCount > 0 && <button onClick={() => { commit(tasks.filter(t => !t.demo), '已清除示例任务'); setSettings(false); setDrawer(false) }}>清除 {demoCount} 项示例任务</button>}
-        <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。点击任务可编辑日期和备注。</p>
+        <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
+        <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
+        {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
+        <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到置顶目标上即可关联，任务日期保持不变。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>
       </div>

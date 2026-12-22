@@ -9,11 +9,11 @@ export type Task = {
   date: string // An empty date means the task is in the unscheduled pool.
   done: boolean
   notes: string
+  goalId?: string
   demo?: boolean
 }
 export type View = 'week' | 'month'
 export const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-export const key = 'strick-mode.tasks.v1'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 export const dateKey = (date = new Date()) =>

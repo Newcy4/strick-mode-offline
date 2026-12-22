@@ -1,0 +1,67 @@
+import { categories, dateKey, examples, weekOf, type Task } from './planner'
+
+export const cycleNames = { week: '每周', month: '每月', total: '长期' }
+export type Cycle = keyof typeof cycleNames
+export type Goal = {
+  id: string
+  title: string
+  cycle: Cycle
+  target: number
+  // Only manual goals store a value. Task counts are always derived.
+  manual?: { value: number; unit: string }
+  demo?: boolean
+}
+
+export type Planner = {
+  tasks: Task[]
+  goals: Goal[] // The first goal is pinned on the board.
+}
+export const storageKey = 'strick-mode.planner.v2'
+
+export function goalStats(goal: Goal, tasks: Task[], cursor: string) {
+  const week = weekOf(cursor)
+  const inPeriod = (date: string) => goal.cycle === 'total' ||
+    (goal.cycle === 'week' ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7))
+  const linked = tasks.filter(t => t.goalId === goal.id && (!t.date || inPeriod(t.date)))
+  const value = goal.manual?.value ?? linked.filter(t => t.date && t.done).length
+  const percent = Math.min(100, value / goal.target * 100)
+  const unit = goal.manual?.unit ?? '项'
+  const period = goal.cycle === 'week' ? week[0].slice(5).replace('-', '/') + ' – ' + week[6].slice(5).replace('-', '/')
+    : goal.cycle === 'month' ? cursor.slice(0, 7).replace('-', '/') : '全部时间'
+  return { linked, value, unit, percent, period }
+}
+
+function withExamples(tasks: Task[]): Planner {
+  const samples: [Goal, number[]][] = [
+    [{ id: 'exercise', title: '坚持运动', cycle: 'week', target: 4, demo: true }, [3, 7, 10, 12, 18, 20]],
+    [{ id: 'design', title: '完成产品设计', cycle: 'month', target: 5, demo: true }, [8, 9, 13, 16, 17]],
+    [{ id: 'reading', title: '年度阅读计划', cycle: 'total', target: 12, manual: { value: 3, unit: '本' }, demo: true }, [1, 11]],
+  ]
+  const linked = tasks.map(task => {
+    if (!task.demo) return task
+    const sample = samples.find(([, ids]) => ids.some(n => task.id === 'sample-' + n))
+    return sample ? { ...task, goalId: sample[0].id } : task
+  })
+  const goals = samples.map(([goal]) => goal).filter(g => linked.some(t => t.goalId === g.id))
+  return { tasks: linked, goals }
+}
+
+// Keep the original key untouched so the first version can still be opened.
+export function readPlanner(): Planner | null {
+  try {
+    const stored = localStorage.getItem(storageKey)
+    const old = stored === null && localStorage.getItem('strick-mode.tasks.v1')
+    const data: Planner = stored !== null ? JSON.parse(stored) :
+      withExamples(old ? JSON.parse(old) : examples(dateKey()))
+    if (Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
+        Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) return data
+  } catch { /* Never replace unreadable data. */ }
+  return null
+}
+
+export function withoutExamples(data: Planner): Planner {
+  const tasks = data.tasks.filter(t => !t.demo)
+  const goals = data.goals.filter(g => !g.demo || tasks.some(t => t.goalId === g.id))
+    .map(g => g.demo ? { ...g, demo: false } : g)
+  return { tasks, goals }
+}

@@ -26,7 +26,7 @@ function scrollEdge(x: number, y: number) {
   if (dx || dy) return { el, dx, dy }
 }
 
-export function useDrag(onMove: (task: Task, date: string, before?: string) => void) {
+export function useDrag(onMove: (task: Task, date: string, before: string | undefined, zone: string) => void) {
   const [drag, setDrag] = useState<Drag>()
   const cancel = useRef<(() => void) | null>(null)
   useEffect(() => () => cancel.current?.(), [])
@@ -95,7 +95,7 @@ export function useDrag(onMove: (task: Task, date: string, before?: string) => v
       if (pointerId !== e.pointerId) return
       const target = active && locate(e.clientX, e.clientY, task.id)
       cleanup()
-      if (target) onMove(task, target.date, target.before)
+      if (target) onMove(task, target.date, target.before, target.zone)
     }
     cancel.current = cleanup
     window.addEventListener('pointermove', move)

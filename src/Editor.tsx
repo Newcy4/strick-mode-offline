@@ -1,25 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Target, Plus } from 'lucide-react'
 import { addDays, categories, labels, type Task } from './planner'
-
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e => {
-    if (e.target === e.currentTarget) close()
-  }}>
-    <div className="dialog-inner">
-      <header><h2>{title}</h2><button className="icon" aria-label="关闭" onClick={close}><X /></button></header>
-      {children}
-    </div>
-  </dialog>
-}
+import { Dialog } from './Dialog'
+import { GoalForm } from './GoalPanel'
+import type { Goal } from './goals'
 
 type EditorProps = {
+  goals: Goal[]
+  newGoal: (goal: Goal) => void
   initial: Task
   today: string
   close: () => void
@@ -27,8 +15,9 @@ type EditorProps = {
   remove: () => void
 }
 
-export function Editor({ initial, today, close, save, remove }: EditorProps) {
+export function Editor({ goals, newGoal, initial, today, close, save, remove }: EditorProps) {
   const [task, setTask] = useState(initial)
+  const [creating, setCreating] = useState(false)
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
   return <Dialog title={task.id ? '编辑任务' : '新建任务'} close={close}>
     <form onSubmit={e => {
@@ -56,6 +45,14 @@ export function Editor({ initial, today, close, save, remove }: EditorProps) {
           <input aria-label="预计用时" type="number" placeholder="不限" min="0" max="1440" value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
         </div>
       </div>
+      <div className="goal-choice">
+        <Target />
+        <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => update({ goalId: e.target.value || undefined })}>
+          <option value="">不关联目标</option>
+          {goals.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
+        </select>
+        <button type="button" onClick={() => setCreating(true)}><Plus />新建目标</button>
+      </div>
       <textarea aria-label="备注" maxLength={2000} placeholder="添加备注…" value={task.notes} onChange={e => update({ notes: e.target.value })} />
       <footer>
         {task.id && <>
@@ -66,5 +63,10 @@ export function Editor({ initial, today, close, save, remove }: EditorProps) {
         <button type="submit" className="primary" disabled={!task.title.trim()}><Check />{task.id ? '保存' : '创建任务'}</button>
       </footer>
     </form>
+    {creating && <GoalForm close={() => setCreating(false)} save={goal => {
+      newGoal(goal)
+      update({ goalId: goal.id })
+      setCreating(false)
+    }} />}
   </Dialog>
 }
