@@ -1,9 +1,9 @@
 import type { Planner } from './goals'
 import { categoryOptions } from './categories'
-import { dayNumber, monthNumber, monthOf, weekOf, type Task } from './planner'
+import { dayNumber, monthNumber, monthOf, taskMinutes, weekOf, type Task } from './planner'
 import { project } from './repeats'
 
-const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + t.minutes, 0)
+const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + taskMinutes(t), 0)
 
 function group(id: string, title: string, tasks: Task[]) {
   const completed = tasks.filter(t => t.done)
@@ -11,7 +11,7 @@ function group(id: string, title: string, tasks: Task[]) {
   const total = tasks.length
   return {
     id, title, tasks, done, total, percent: total ? Math.round(done / total * 100) : 0,
-    planned: minutes(tasks), finished: minutes(completed),
+    minutes: minutes(tasks), finished: minutes(completed),
   }
 }
 export type Group = ReturnType<typeof group>
@@ -33,6 +33,7 @@ export function report(data: Planner, date: string, weekly: boolean) {
     ...group('goal:' + g.id, g.title, tasks.filter(t => t.goalId === g.id)), icon: g.icon,
   }))
     .filter(g => g.total)
-  const missing = tasks.filter(t => !t.minutes).length
-  return { dates, all, days, active, byCategory, byGoal, missing }
+  const missing = tasks.filter(t => !taskMinutes(t)).length
+  const recorded = tasks.filter(t => t.done && t.actual).length
+  return { dates, all, days, active, byCategory, byGoal, missing, recorded }
 }

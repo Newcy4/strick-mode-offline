@@ -30,7 +30,7 @@ function scrollEdge(x: number, y: number) {
 
 // Escape can end the drag long before the pointer is released. Ignore the
 // resulting click, but never swallow a keyboard click or a new gesture.
-function blockReleaseClick() {
+export function blockReleaseClick() {
   function clear() {
     window.removeEventListener('pointerdown', clear, true)
     window.removeEventListener('click', block, true)

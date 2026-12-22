@@ -4,7 +4,7 @@ import { GoalSymbol } from './GoalIcon'
 import { ProgressRing } from './Calendar'
 import { Dialog } from './Dialog'
 import type { Planner } from './goals'
-import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, weekdays, type View } from './planner'
+import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, taskMinutes, weekdays, type View } from './planner'
 import { report, type Group } from './report'
 
 type CategoryGroups = ReturnType<typeof report>['byCategory']
@@ -56,7 +56,7 @@ function DailyChart({ items, select, today }: ChartProps & { today: string }) {
 function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: string) => void }) {
   const [byTime, setByTime] = useState(false)
   const [hover, setHover] = useState('')
-  const values = items.map(g => byTime ? g.planned : g.total)
+  const values = items.map(g => byTime ? g.minutes : g.total)
   const total = values.reduce((sum, n) => sum + n, 0)
   const focus = total ? items.findIndex(g => g.id === hover) : -1
   const shares = values.map(n => total ? n / total * 100 : 0)
@@ -67,7 +67,7 @@ function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: 
     <div className="stat-heading"><h3>分类分布</h3>
       <div className="view-switch">
         <button aria-pressed={!byTime} onClick={() => setByTime(false)}>任务数</button>
-        <button aria-pressed={byTime} onClick={() => setByTime(true)}>预计用时</button>
+        <button aria-pressed={byTime} onClick={() => setByTime(true)}>用时</button>
       </div>
     </div>
     <div className="stat-distribution">
@@ -109,7 +109,7 @@ function TaskBreakdown({ item, categories, close, openDay }: { item: Group; cate
       {shown.map(t => <button key={t.id} className={categories.find(c => c.id === t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
         <span>{shortDate(t.date)}</span>
         <i aria-label={t.done ? '已完成' : '待完成'}>{t.done && <Check />}</i>
-        <strong>{t.title}</strong><span>{duration(t.minutes) || '未估时'}</span><ArrowUpRight />
+        <strong>{t.title}</strong><span>{t.actual ? '实际 ' : t.minutes ? '预计 ' : ''}{compactTime(taskMinutes(t)) || '未估时'}</span><ArrowUpRight />
       </button>)}
       {!shown.length && <p className="empty">暂无{status}任务</p>}
     </div>
@@ -120,7 +120,7 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
   const [date, setDate] = useState(cursor)
   const [weekly, setWeekly] = useState(view === 'week')
   const [selected, select] = useState('')
-  const { dates, all, days, active, byCategory, byGoal, missing } = report(data, date, weekly)
+  const { dates, all, days, active, byCategory, byGoal, missing, recorded } = report(data, date, weekly)
   const current = [all, ...days, ...byCategory, ...byGoal].find(g => g.id === selected)
   const shift = (step: number) => setDate(weekly ? addDays(date, 7 * step) : monthStart(date, step))
   const range = weekly ? dates[0].slice(0, 4) + '年 ' + shortDate(dates[0]) + ' – ' + shortDate(dates[6]) : monthTitle(date)
@@ -146,22 +146,22 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
             </button>
             <div><strong><CalendarDays />活跃 {active.length} 天</strong>
               {active.filter(d => d.done === d.total).length} 天全部完成</div>
-            <div><strong><Clock3 />{all.planned ? '预计 ' + compactTime(all.planned) : '暂未估时'}</strong>
-              {all.planned ? '已完成 ' + (compactTime(all.finished) || '0分钟') : '可在任务中填写用时'}</div>
+            <div><strong><Clock3 />{all.minutes ? '合计 ' + compactTime(all.minutes) : '暂无用时'}</strong>
+              {all.minutes ? '已完成 ' + (compactTime(all.finished) || '0分钟') : '可在任务中填写用时'}</div>
           </div>
           <div className="stat-charts">
             <DailyChart items={days} select={select} today={today} />
             <CategoryChart items={byCategory} select={select} />
           </div>
           {!!byGoal.length && <section className="stat-goals">
-            <div className="stat-heading"><h3>目标关联任务</h3><span>完成 / 安排</span><span>预计用时</span></div>
+            <div className="stat-heading"><h3>目标关联任务</h3><span>完成 / 安排</span><span>用时</span></div>
             {byGoal.map(g => <button key={g.id} onClick={() => select(g.id)}>
               <strong><GoalSymbol icon={g.icon} /><span>{g.title}</span></strong>
               <span className="stat-ratio"><i><i style={{ width: g.percent + '%' }} /></i>{g.done} / {g.total} 项</span>
-              <span>{compactTime(g.planned) || '未估时'}</span><ChevronRight />
+              <span>{compactTime(g.minutes) || '未估时'}</span><ChevronRight />
             </button>)}
           </section>}
-          <p className="stat-note">按安排日期统计，不含任务池。用时为任务估时{missing ? '，有 ' + missing + ' 项未估时' : ''}。</p>
+          <p className="stat-note">按安排日期统计，不含任务池。{recorded} 项已记录实际用时，其余按预计用时计算{missing ? '，其中 ' + missing + ' 项未估时' : ''}。</p>
         </> : <div className="stat-empty"><CalendarDays /><h3>这{weekly ? '周' : '个月'}还没有安排</h3>
           <p>把任务排到日历上，就能在这里看到统计。</p></div>}
       </div>

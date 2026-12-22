@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
-  Clock3, Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
+  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, ChevronLeft, ChevronRight,
+  Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
   PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, StickyNote, Tag, Target, Undo2, X,
 } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import {
-  addDays, dateKey, dayNumber, duration,
+  addDays, dateKey, dayNumber, type ActualTime,
   monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
@@ -25,7 +25,9 @@ import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
 import { useTaskMotion } from './useTaskMotion'
+import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from './TaskTime'
 import './styles.css'
+import './task-time.css'
 import './statistics.css'
 import './themes.css'
 
@@ -57,6 +59,7 @@ function App() {
   const [statistics, setStatistics] = useState(false)
   const [detail, setDetail] = useState('')
   const [editing, setEditing] = useState<Task>()
+  const [recording, setRecording] = useState<TimeTarget>()
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
   const board = useRef<HTMLDivElement>(null)
   const week = weekOf(cursor)
@@ -201,7 +204,18 @@ function App() {
     const rank = (t: Task) => Number(t.done && (inDetail || !finishing.some(item => item.id === t.id)))
     return items.sort((a, b) => rank(a) - rank(b))
   }
+  function changeCompletion(task: Task, done: boolean, actual?: ActualTime) {
+    if (task.done !== done) animateCompletion(task)
+    let message = '已完成「' + task.title + '」'
+    if (!done) message = task.actual ? '已取消完成并清除实际时间' : '已标记为未完成'
+    else if (task.done) message = actual ? '已保存实际时间' : '已清除实际时间'
+    const next = tasks.map(t => t.id === task.id ? { ...t, done, actual, demo: actual ? false : t.demo } : t)
+    commit({ ...data, tasks: next }, message)
+  }
   function toggle(task: Task) {
+    changeCompletion(task, !task.done)
+  }
+  function animateCompletion(task: Task) {
     const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const leavesPreview = !weekly && order.pendingFirst && visible.filter(t => t.date === task.date && !t.done).length > 3
     if (animate && order.pendingFirst && (detail || !hideDone)) captureMotion(task, !!detail)
@@ -210,7 +224,6 @@ function App() {
       setFinishing(items => [...items, task])
       setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
     }
-    commit({ ...data, tasks: tasks.map(t => t.id === task.id ? { ...t, done: !t.done } : t) }, task.done ? '已标记为未完成' : '已完成「' + task.title + '」')
   }
   const { drag, start } = useDrag<Task>((task, date, before, zoneName) => {
     if (zoneName.startsWith('goal:')) {
@@ -241,7 +254,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
+      if (editing || recording || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -272,12 +285,14 @@ function App() {
       <article data-task={t.id} data-group={order.pendingFirst ? Number(t.done) : undefined}
         data-leaving={compact && order.pendingFirst && finishing.some(item => item.id === t.id) || undefined}
         className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
-        title={t.title + (goal ? '\n目标 · ' + goal.title : '') + (t.notes ? '\n' + t.notes : '')}
+        title={[t.title, timeDescription(t), goal && '目标 · ' + goal.title, t.notes].filter(Boolean).join('\n')}
         onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
         {inPool && <GripVertical className="grip" />}
         <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
-        {!compact && <div className="tag"><Icon /><span>{label}</span></div>}
-        {!compact && !!t.minutes && <div className="duration"><Clock3 />{t.minutes % 60 ? t.minutes + ' 分钟' : duration(t.minutes)}</div>}
+        {!compact && <div className="tag"><Icon /><span>{label}</span>
+          {t.done && <TimeButton task={t} record={setRecording} />}
+        </div>}
+        {!compact && <TaskDuration task={t} />}
         {inPool && t.repeat && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
         {!compact && (goal || (!inPool && t.repeat) || (!inPool && t.notes)) && <div className="card-marks">
           {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
@@ -285,9 +300,7 @@ function App() {
           {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
           {!inPool && t.notes && !t.repeat && <StickyNote />}
         </div>}
-        {!inPool && <button className="tick" aria-label={(t.done ? '取消完成 ' : '完成 ') + t.title}
-          aria-pressed={t.done} onPointerDown={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); toggle(t) }}><Check /></button>}
+        {!inPool && <TaskTick task={t} toggle={toggle} record={setRecording} />}
       </article>
     </div>
   }
@@ -395,7 +408,11 @@ function App() {
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
-      repeat={openManager} editTask={setEditing} toggle={toggle} addTask={goalId => add(cursor, goalId)} />}
+      repeat={openManager} editTask={setEditing} toggle={toggle} record={setRecording} addTask={goalId => add(cursor, goalId)} />}
+    {recording && <TimePopover target={recording} close={() => setRecording(undefined)} save={actual => {
+      changeCompletion(recording.task, true, actual)
+      setRecording(undefined)
+    }} />}
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
     {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule}
@@ -419,6 +436,7 @@ function App() {
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
+        <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>
       </div>

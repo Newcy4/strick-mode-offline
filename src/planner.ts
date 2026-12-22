@@ -1,10 +1,14 @@
 import type { Category } from './categories'
 
+export type ActualTime = { start: string; end: string; nextDay: boolean }
+
 export type Task = {
   id: string
   title: string
   category: Category
   minutes: number
+  plannedStart?: string
+  actual?: ActualTime
   date: string // An empty date means the task is in the unscheduled pool.
   done: boolean
   notes: string
@@ -46,6 +50,21 @@ export function duration(minutes: number) {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   return [hours && hours + ' 小时', rest && rest + ' 分钟'].filter(Boolean).join(' ')
+}
+
+export const isTime = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
+
+// Clock times are local to the scheduled day. Crossing midnight is explicit
+// so that a mistyped end time cannot silently add nearly 24 hours.
+export function elapsed({ start, end, nextDay }: ActualTime) {
+  if (!isTime(start) || !isTime(end) || typeof nextDay !== 'boolean') return 0
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+  const diff = minutes(end) - minutes(start) + (nextDay ? 1440 : 0)
+  return diff > 0 && diff <= 1440 ? diff : 0
+}
+
+export function taskMinutes(task: Task) {
+  return (task.done && task.actual && elapsed(task.actual)) || task.minutes
 }
 
 // Array order is shared between views. Anchor by task ID so filtering never

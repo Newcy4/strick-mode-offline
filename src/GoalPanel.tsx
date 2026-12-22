@@ -5,6 +5,7 @@ import { Dialog } from './Dialog'
 import { cycleNames, goalStats, type Cycle, type Goal, type Planner } from './goals'
 import { weekOf, type Task } from './planner'
 import { useDrag } from './drag'
+import { TaskTick, type TimeTarget } from './TaskTime'
 import { occurrence, stackPool } from './repeats'
 
 type GoalFormProps = {
@@ -121,9 +122,10 @@ type GoalPanelProps = {
   addTask: (goalId: string) => void
   repeat: (goalId: string) => void
   toggle: (task: Task) => void
+  record: (target: TimeTarget) => void
 }
 
-export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask, addTask, repeat, toggle }: GoalPanelProps) {
+export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask, addTask, repeat, toggle, record }: GoalPanelProps) {
   const { tasks, goals } = data
   const [active, setActive] = useState(initialGoalId ?? '')
   const [sorting, setSorting] = useState(false)
@@ -205,7 +207,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
             </div>}
             <div className="linked">
               {stackPool(stats.linked).map(({ task: t, copies }) => <div key={t.id}>
-                {t.date && <button className="tick" aria-pressed={t.done} aria-label={(t.done ? '取消完成 ' : '完成 ') + t.title} onClick={() => toggle(t)}><Check /></button>}
+                {t.date && <TaskTick task={t} toggle={toggle} record={record} />}
                 <button className="linked-title" onClick={() => editTask(t)}>{t.title}</button>
                 <small>{t.date || (t.repeat ? '待排 ' + copies.length + ' 次' : '任务池')}</small>
               </div>)}

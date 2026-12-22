@@ -59,7 +59,7 @@ export function RepeatManager({ rules, goals, monday, goalId, edit, stop, close 
         const from = monday > rule.start ? monday : rule.start
         return <section key={rule.id}>
           <button className="rule-edit" onClick={() => edit({ previous: rule })}>
-            <Repeat2 /><span><strong>{rule.template.title}</strong><small>{description(rule)}{goal && ' · ' + goal.title}</small></span><ChevronRight />
+            <Repeat2 /><span><strong>{rule.template.title}</strong><small>{description(rule)}{rule.template.plannedStart && ' · ' + rule.template.plannedStart}{goal && ' · ' + goal.title}</small></span><ChevronRight />
           </button>
           {confirm === rule.id ? <div className="confirm">
             <p>从 {from} 起停止重复？已完成、改过或移动过的任务都会保留。</p>

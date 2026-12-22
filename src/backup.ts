@@ -1,6 +1,6 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
-import { addDays, weekday, type Task } from './planner'
+import { addDays, elapsed, isTime, weekday, type Task } from './planner'
 import { applies, type WeeklyRule } from './repeats'
 
 function check(valid: unknown, message: string): asserts valid {
@@ -79,6 +79,7 @@ export function parseBackup(source: string): Planner {
   function template(t: WeeklyRule['template'], where: string) {
     check(object(t) && text(t.title, 120) && typeof t.notes === 'string' && t.notes.length <= 2000 &&
       integer(t.minutes, 0, 1440), where + '的标题、备注或预计用时无效。')
+    check(t.plannedStart === undefined || isTime(t.plannedStart), where + '的预计开始时间无效。')
     check(categories.has(t.category), where + '使用了不存在的分类。')
     check(t.goalId === undefined || goals.has(t.goalId), where + '关联的目标不存在。')
   }
@@ -90,6 +91,7 @@ export function parseBackup(source: string): Planner {
     check(object(rule) && text(rule.id) && monday(rule.start) &&
       (rule.end === undefined || (monday(rule.end) && rule.end > rule.start)), where + '的 ID 或起止周无效。')
     template(rule.template, where)
+    check(!('actual' in rule.template), where + '的模板不能包含实际用时。')
     const s = rule.schedule
     check(object(s), where + '缺少重复方式。')
     if ('days' in s) {
@@ -114,6 +116,9 @@ export function parseBackup(source: string): Planner {
     template(t, where)
     unique(ids, t.id, where)
     check((t.date === '' || date(t.date)) && typeof t.done === 'boolean' && flag(t.demo), where + '的日期或完成状态无效。')
+    if (t.actual !== undefined) {
+      check(t.done && object(t.actual) && elapsed(t.actual) > 0, where + '的实际时间无效，请检查完成状态和起止时间。')
+    }
     if (t.repeat !== undefined) validateOccurrence(t, series, where)
   }
   // A skipped occurrence may outlive a stopped rule, but cannot also be a task.

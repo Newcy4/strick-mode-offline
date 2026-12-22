@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings } from 'lucide-react'
+import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings, X } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
@@ -55,11 +55,11 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         save({ ...task, category, title, demo: false })
         return
       }
-      const { minutes, goalId, notes } = task
+      const { minutes, plannedStart, goalId, notes } = task
       saveRule({
         id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0],
         schedule: pattern === 'count' ? { count: Number(amount) } : { days },
-        template: { title, category, minutes, goalId, notes },
+        template: { title, category, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
@@ -102,6 +102,13 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>
         <button type="button" aria-pressed={start === addDays(monday, 7)} onClick={() => setStart(addDays(monday, 7))}>下一周开始</button>
       </div>}
+      <div className="planned-start">
+        <label htmlFor="planned-start"><Clock3 />预计开始时间 <small>选填</small></label>
+        <input id="planned-start" aria-label="预计开始时间" type="time" value={task.plannedStart ?? ''}
+          onChange={e => update({ plannedStart: e.target.value || undefined })} />
+        {task.plannedStart && <button type="button" className="icon" aria-label="清除预计开始时间"
+          onClick={() => update({ plannedStart: undefined })}><X /></button>}
+      </div>
       <div className="field"><strong><Clock3 />预计用时（分钟）</strong>
         <div className="dates">
           {[15, 30, 45, 60].map(n => <button key={n} type="button" aria-pressed={task.minutes === n} onClick={() => update({ minutes: n })}>{n}</button>)}
@@ -124,7 +131,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       <footer>
         {task.id && !repeating && <>
           <button type="button" title="删除任务" className="icon danger" onClick={remove}><Trash2 /></button>
-          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, repeat: undefined })}><Copy /></button>
+          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined })}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
         <button type="submit" className="primary" disabled={!task.title.trim() || (pattern === 'days' && !days.length)}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>
