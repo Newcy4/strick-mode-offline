@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, ChevronDown, GripVertical, Link2, Pencil, Pin, Plus, Repeat2, Target, Trash2 } from 'lucide-react'
+import { IconButton } from './GoalIcon'
 import { Dialog } from './Dialog'
 import { cycleNames, goalStats, type Cycle, type Goal, type Planner } from './goals'
 import { weekOf, type Task } from './planner'
@@ -15,6 +16,7 @@ type GoalFormProps = {
 
 export function GoalForm({ initial, close, save, remove }: GoalFormProps) {
   const [title, setTitle] = useState(initial?.title ?? '')
+  const [icon, setIcon] = useState(initial?.icon)
   const [cycle, setCycle] = useState<Cycle>(initial?.cycle ?? 'week')
   const [target, setTarget] = useState(String(initial?.target ?? 3))
   const [manual, setManual] = useState(!!initial?.manual)
@@ -27,13 +29,16 @@ export function GoalForm({ initial, close, save, remove }: GoalFormProps) {
       if (confirm) return
       if (!title.trim() || (manual && !unit.trim())) return
       save({
-        id: initial?.id ?? crypto.randomUUID(), title: title.trim(),
+        id: initial?.id ?? crypto.randomUUID(), title: title.trim(), icon,
         target: Number(target), cycle: manual ? 'total' : cycle,
         manual: manual ? { value: Number(value), unit: unit.trim() } : undefined,
       })
     }}>
-      <input className="task-input" autoFocus required maxLength={40} aria-label="目标名称" placeholder="想达成什么？例如，坚持运动"
-        value={title} onChange={e => setTitle(e.target.value)} />
+      <div className="goal-name">
+        <IconButton value={icon} title={title} change={setIcon} />
+        <input className="task-input" autoFocus required maxLength={40} aria-label="目标名称" placeholder="想达成什么？例如，坚持运动"
+          value={title} onChange={e => setTitle(e.target.value)} />
+      </div>
       <div className="field"><strong>如何更新进度</strong>
         <div className="choices">
           <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>完成关联任务</button>
@@ -172,17 +177,20 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
               e.preventDefault()
               reorder(goal, index + (e.key === 'ArrowUp' ? -1 : 1))
             }}><GripVertical /></button>}
-          <button className="goal-heading" aria-expanded={open} disabled={sorting} onClick={() => setActive(open ? '' : goal.id)}>
-            {!sorting && <span className="goal-icon">{stats.percent === 100 ? <Check /> : <Target />}</span>}
-            <span className="goal-info">
-              <span className="goal-title"><strong title={goal.title}>{goal.title}</strong>
-                {index === 0 && <Pin aria-label="已置顶" />}
-                <span>{cycleNames[goal.cycle]}</span>
+          <div className="goal-head">
+            {!sorting && <IconButton value={goal.icon} title={goal.title} complete={stats.percent === 100}
+              change={icon => commit({ ...data, goals: goals.map(g => g.id === goal.id ? { ...g, icon, demo: false } : g) }, '已更新目标图标')} />}
+            <button className="goal-heading" aria-expanded={open} disabled={sorting} onClick={() => setActive(open ? '' : goal.id)}>
+              <span className="goal-info">
+                <span className="goal-title"><strong title={goal.title}>{goal.title}</strong>
+                  {index === 0 && <Pin aria-label="已置顶" />}
+                  <span>{cycleNames[goal.cycle]}</span>
+                </span>
+                <GoalMeter goal={goal} stats={stats} />
               </span>
-              <GoalMeter goal={goal} stats={stats} />
-            </span>
-            {!sorting && <ChevronDown />}
-          </button>
+              {!sorting && <ChevronDown />}
+            </button>
+          </div>
           {open && <div className="goal-body">
             <div className="goal-actions">
               <small>{stats.period}</small>

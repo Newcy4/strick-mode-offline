@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
-  Clock3, Coffee, Columns3, Dumbbell, Eye, EyeOff, GripVertical, Inbox, Menu,
-  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, StickyNote, Target, Undo2, X,
+  Clock3, Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
+  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, StickyNote, Tag, Target, Undo2, X,
 } from 'lucide-react'
+import { GoalSymbol } from './GoalIcon'
 import {
-  addDays, categories, dateKey, dayNumber, duration, labels,
+  addDays, dateKey, dayNumber, duration,
   monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
-  type Category, type Task, type View,
+  type Task, type View,
 } from './planner'
+import { CategorySettings } from './CategorySettings'
+import { categoryOptions, type Category } from './categories'
 import { Editor } from './Editor'
 import { Dialog } from './Dialog'
 import { GoalPanel } from './GoalPanel'
@@ -22,7 +25,7 @@ import { useDrag } from './drag'
 import './styles.css'
 import './statistics.css'
 
-const icons = { work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
+const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 function App() {
   const [initial] = useState(readPlanner)
   const [stored, setData] = useState<Planner>(initial ?? { tasks: [], goals: [], rules: [], skipped: [] })
@@ -34,7 +37,11 @@ function App() {
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
   const [view, setView] = useState<View>('week')
-  const [category, setCategory] = useState<Category | 'all'>('all')
+  const [filter, setCategory] = useState<Category | 'all'>('all')
+  const [categorySettings, setCategorySettings] = useState(false)
+  const categories = categoryOptions(stored.customCategories)
+  const category = categories.some(c => c.id === filter) ? filter : 'all'
+  const categoryFor = (id: Category) => categories.find(c => c.id === id) ?? categories[0]
   const [hideDone, setHideDone] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
@@ -189,7 +196,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
+      if (editing || goalPanel || manager || settings || categorySettings || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -210,23 +217,24 @@ function App() {
     return drag?.target?.zone === name && drag.target.before === before ? <div className="insert" /> : null
   }
   function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail', copies = 1) {
-    const Icon = icons[t.category]
+    const { tone, label } = categoryFor(t.category)
+    const Icon = icons[t.category] ?? Tag
     const goal = goals.find(g => g.id === t.goalId)
     const compact = mode === 'month'
     const inPool = mode === 'pool'
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
-      <article data-task={t.id} className={['card', mode, t.category, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
+      <article data-task={t.id} className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
         title={t.title + (goal ? '\n目标 · ' + goal.title : '') + (t.notes ? '\n' + t.notes : '')}
         onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
         {inPool && <GripVertical className="grip" />}
         <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
-        {!compact && <div className="tag"><Icon />{labels[t.category]}</div>}
+        {!compact && <div className="tag"><Icon /><span>{label}</span></div>}
         {!compact && !!t.minutes && <div className="duration"><Clock3 />{t.minutes % 60 ? t.minutes + ' 分钟' : duration(t.minutes)}</div>}
         {inPool && t.repeat && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
         {!compact && (goal || (!inPool && t.repeat) || (!inPool && t.notes)) && <div className="card-marks">
           {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
-            onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><Target /></button>}
+            onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
           {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
           {!inPool && t.notes && !t.repeat && <StickyNote />}
         </div>}
@@ -303,8 +311,11 @@ function App() {
         draggingOverGoal={drag?.target?.zone.startsWith('goal:') ?? false}
         openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
       <nav className="filters">
-        <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
-        {categories.map(c => <button key={c} className={c} aria-pressed={category === c} onClick={() => setCategory(c)}><i />{labels[c]}</button>)}
+        <div className="filter-options">
+          <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
+          {categories.map(c => <button key={c.id} className={c.tone} aria-pressed={category === c.id}
+            onClick={() => setCategory(c.id)}><i />{c.label}</button>)}
+        </div>
         <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!history.current.length} onClick={undo}><Undo2 /></button>
         <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
         <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setStatistics(true)}><ChartColumn /><span>统计</span></button>
@@ -326,7 +337,7 @@ function App() {
         {tasks.filter(t => t.date === detail).map(t => card(t, 'detail'))}
         {line('detail' + detail)}
         <button className="add-here" onClick={() => add(detail)}><Plus />添加任务</button>
-        {drag && <div className={'ghost ' + drag.task.category} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
+        {drag && <div className={'ghost ' + categoryFor(drag.task.category).tone} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
       </div>
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
@@ -334,11 +345,15 @@ function App() {
       repeat={openManager} editTask={setEditing} toggle={toggle} addTask={goalId => add(cursor, goalId)} />}
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
-    {editing && <Editor goals={goals} cursor={cursor} draft={draft} saveRule={saveRule}
+    {editing && <Editor categories={categories} goals={goals} cursor={cursor} draft={draft} saveRule={saveRule}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => { commit(deleteOnce(data, editing), editing.repeat ? '已删除本次任务' : '已删除任务'); closeEditor() }} />}
+    {categorySettings && <CategorySettings data={stored} close={() => setCategorySettings(false)}
+      save={customCategories => commit({ ...stored, customCategories }, '已更新分类')} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <div className="options">
+        <h3>任务分类</h3>
+        <button onClick={() => { setSettings(false); setCategorySettings(true) }}><Tag />自定义分类</button>
         <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
@@ -348,7 +363,7 @@ function App() {
       </div>
     </Dialog>}
     {notice && <div className="toast" role="status"><span>{notice.text}</span>{notice.undo && <button onClick={undo}>撤销</button>}</div>}
-    {drag && !detail && <div className={'ghost ' + drag.task.category} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
+    {drag && !detail && <div className={'ghost ' + categoryFor(drag.task.category).tone} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
   </div>
 }
 

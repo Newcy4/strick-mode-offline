@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Target, Plus } from 'lucide-react'
-import { addDays, categories, labels, weekday, weekOf, type Task } from './planner'
+import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus } from 'lucide-react'
+import { GoalSymbol } from './GoalIcon'
+import type { CategoryOption } from './categories'
+import { addDays, weekday, weekOf, type Task } from './planner'
 import { Dialog } from './Dialog'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
@@ -8,6 +10,7 @@ import type { WeeklyRule } from './repeats'
 import type { Goal } from './goals'
 
 type EditorProps = {
+  categories: CategoryOption[]
   goals: Goal[]
   cursor: string
   draft?: RepeatDraft
@@ -20,7 +23,7 @@ type EditorProps = {
   remove: () => void
 }
 
-export function Editor({ cursor, draft, saveRule, goals, newGoal, initial, today, close, save, remove }: EditorProps) {
+export function Editor({ categories, cursor, draft, saveRule, goals, newGoal, initial, today, close, save, remove }: EditorProps) {
   const [task, setTask] = useState(initial)
   const previous = draft?.previous
   const schedule = previous?.schedule
@@ -55,9 +58,9 @@ export function Editor({ cursor, draft, saveRule, goals, newGoal, initial, today
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
       <div className="field"><strong>分类</strong>
-        <div className="choices">{categories.map(category =>
-          <button key={category} type="button" className={category} aria-pressed={task.category === category}
-            onClick={() => update({ category })}><i />{labels[category]}</button>)}</div>
+        <div className="choices category-choices">{categories.map(c =>
+          <button key={c.id} type="button" className={c.tone} aria-pressed={task.category === c.id}
+            onClick={() => update({ category: c.id })}><i />{c.label}</button>)}</div>
       </div>
       {task.repeat ? <p className="goal-hint">重复任务 · 编辑或删除仅影响这一次。整组修改请打开任务池的「重复任务」。</p> :
         <PatternPicker pattern={pattern} locked={!!draft} setPattern={next => {
@@ -92,7 +95,7 @@ export function Editor({ cursor, draft, saveRule, goals, newGoal, initial, today
         </div>
       </div>
       <div className="goal-choice">
-        <Target />
+        <GoalSymbol icon={goal?.icon} />
         <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => {
           const linked = goals.find(g => g.id === e.target.value)
           if (!customCount && !previous && linked?.cycle === 'week') setAmount(String(Math.min(99, linked.target)))

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Target, Plus } from 'lucide-react'
+import { GoalSymbol } from './GoalIcon'
 import { GoalMeter } from './GoalPanel'
 import { goalStats, type Goal } from './goals'
 import { dayNumber, duration, monthNumber, monthOf, monthStart, monthTitle, weekdays, weekOf, type View, type Task } from './planner'
@@ -110,7 +111,7 @@ export function Progress({ tasks, period, week, cursor, today, goals, draggingOv
   const dateLabel = date === today ? '今日' : monthNumber(date) + '月' + dayNumber(date) + '日'
   function goalContent(goal: Goal) {
     return <>
-      <strong><Target /><span>{goal.title}</span></strong>
+      <strong><GoalSymbol icon={goal.icon} /><span>{goal.title}</span></strong>
       <GoalMeter goal={goal} stats={goalStats(goal, tasks, cursor)} />
       <ChevronRight />
     </>

@@ -1,6 +1,5 @@
-export const labels = { work: '工作', study: '学习', health: '运动', life: '生活' }
-export type Category = keyof typeof labels
-export const categories = Object.keys(labels) as Category[]
+import type { Category } from './categories'
+
 export type Task = {
   id: string
   title: string
@@ -84,7 +83,7 @@ export function examples(today: string): Task[] {
     [4, '羽毛球', 'health', 60],
     [4, '和朋友聚餐', 'life', 90],
     [5, '公园骑行', 'health', 90],
-    [5, '看一场电影', 'life', 120],
+    [5, '看一场电影', 'fun', 120],
     [6, '家庭大扫除', 'life', 60],
     [6, '每周回顾', 'study', 30],
   ]

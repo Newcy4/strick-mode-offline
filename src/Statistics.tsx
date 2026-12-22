@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Target } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
+import { GoalSymbol } from './GoalIcon'
 import { ProgressRing } from './Calendar'
 import { Dialog } from './Dialog'
 import type { Planner } from './goals'
 import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, weekdays, type View } from './planner'
 import { report, type Group } from './report'
+
+type CategoryGroups = ReturnType<typeof report>['byCategory']
 
 type Props = {
   data: Planner
@@ -50,7 +53,7 @@ function DailyChart({ items, select, today }: ChartProps & { today: string }) {
   </section>
 }
 
-function CategoryChart({ items, select }: ChartProps) {
+function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: string) => void }) {
   const [byTime, setByTime] = useState(false)
   const [hover, setHover] = useState('')
   const values = items.map(g => byTime ? g.planned : g.total)
@@ -71,10 +74,10 @@ function CategoryChart({ items, select }: ChartProps) {
       <div className="stat-donut" aria-hidden="true">
         <svg viewBox="0 0 100 100">
           {!total && <circle cx="50" cy="50" r="43" stroke="var(--line)" />}
-          {items.map(({ id }, i) => {
+          {items.map(({ id, tone }, i) => {
             const share = shares[i]
             const gap = share === 100 ? 0 : Math.min(0.85, share / 3)
-            return share > 0 && <circle key={id} className={id} cx="50" cy="50" r="43" pathLength="100"
+            return share > 0 && <circle key={id} className={tone} cx="50" cy="50" r="43" pathLength="100"
               stroke="var(--dot)" strokeDasharray={(share - gap) + ' 100'}
               strokeDashoffset={-shares.slice(0, i).reduce((sum, n) => sum + n, 0)}
               opacity={focus === -1 || i === focus ? 1 : .3} />
@@ -84,17 +87,17 @@ function CategoryChart({ items, select }: ChartProps) {
           <span>{focus >= 0 ? items[focus].title : total ? unit : '未估时'}</span></div>
       </div>
       <div className="stat-categories">
-        {items.map((g, i) => <button className={g.id} key={g.id} disabled={!g.total} onClick={() => select(g.id)}
+        {items.map((g, i) => <button className={g.tone} title={g.title} key={g.id} disabled={!g.total} onClick={() => select(g.id)}
           onMouseEnter={() => setHover(g.id)} onMouseLeave={() => setHover('')}
           onFocus={() => setHover(g.id)} onBlur={() => setHover('')}>
-          <i />{g.title}<b>{byTime ? compactTime(values[i]) || '—' : values[i] + ' 项'}</b><ChevronRight />
+          <i /><span>{g.title}</span><b>{byTime ? compactTime(values[i]) || '—' : values[i] + ' 项'}</b><ChevronRight />
         </button>)}
       </div>
     </div>
   </section>
 }
 
-function TaskBreakdown({ item, close, openDay }: { item: Group } & Pick<Props, 'close' | 'openDay'>) {
+function TaskBreakdown({ item, categories, close, openDay }: { item: Group; categories: CategoryGroups } & Pick<Props, 'close' | 'openDay'>) {
   const [status, setStatus] = useState('全部')
   const shown = item.tasks.filter(t => status === '全部' || t.done === (status === '已完成'))
   return <Dialog title={item.title} close={close}>
@@ -103,7 +106,7 @@ function TaskBreakdown({ item, close, openDay }: { item: Group } & Pick<Props, '
         {['全部', '已完成', '待完成'].map((s, i) =>
           <button key={s} aria-pressed={s === status} onClick={() => setStatus(s)}>{s} {[item.total, item.done, item.total - item.done][i]}</button>)}
       </div>
-      {shown.map(t => <button key={t.id} className={t.category} onClick={() => openDay(t.date)} title="查看当天安排">
+      {shown.map(t => <button key={t.id} className={categories.find(c => c.id === t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
         <span>{shortDate(t.date)}</span>
         <i aria-label={t.done ? '已完成' : '待完成'}>{t.done && <Check />}</i>
         <strong>{t.title}</strong><span>{duration(t.minutes) || '未估时'}</span><ArrowUpRight />
@@ -153,7 +156,7 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
           {!!byGoal.length && <section className="stat-goals">
             <div className="stat-heading"><h3>目标关联任务</h3><span>完成 / 安排</span><span>预计用时</span></div>
             {byGoal.map(g => <button key={g.id} onClick={() => select(g.id)}>
-              <strong><Target /><span>{g.title}</span></strong>
+              <strong><GoalSymbol icon={g.icon} /><span>{g.title}</span></strong>
               <span className="stat-ratio"><i><i style={{ width: g.percent + '%' }} /></i>{g.done} / {g.total} 项</span>
               <span>{compactTime(g.planned) || '未估时'}</span><ChevronRight />
             </button>)}
@@ -163,6 +166,6 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
           <p>把任务排到日历上，就能在这里看到统计。</p></div>}
       </div>
     </Dialog>
-    {current && <TaskBreakdown item={current} close={() => select('')} openDay={openDay} />}
+    {current && <TaskBreakdown categories={byCategory} item={current} close={() => select('')} openDay={openDay} />}
   </>
 }

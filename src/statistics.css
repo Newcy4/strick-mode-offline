@@ -48,8 +48,9 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
 .stat-donut circle { transition: opacity .16s; }
 .stat-donut b { display: block; font-size: 24px; letter-spacing: -.6px; }
 .stat-donut span { font-size: 12px; line-height: 22px; color: #67746f; }
-.stat-categories { flex: 1; }
-.stat-categories button { width: 100%; height: 37px; font-size: 13px; gap: 7px; padding: 0 3px 0 7px; }
+.stat-categories { flex: 1; min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+.stat-categories span { overflow: hidden; text-overflow: ellipsis; }
+.stat-categories button { width: 100%; height: 34px; font-size: 13px; gap: 7px; padding: 0 3px 0 7px; }
 .stat-categories button:hover:enabled,.stat-breakdown>button:hover { background: var(--tint); }
 .stat-categories i { background: var(--dot); border-radius: 50%; }
 .stat-categories b { margin-left: auto; font-weight: 550; }
@@ -98,6 +99,7 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
   .stat-charts { grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
   .stat-distribution { gap: 8%; justify-content: center; height: 154px; }
   .stat-categories { max-width: 260px; }
+  .stat-categories button { height: 30px; }
   .stat-categories button { gap: 6px; font-size: 13px; }
 }
 @media (max-width: 640px) {

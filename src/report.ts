@@ -1,5 +1,6 @@
 import type { Planner } from './goals'
-import { categories, dayNumber, labels, monthNumber, monthOf, weekOf, type Task } from './planner'
+import { categoryOptions } from './categories'
+import { dayNumber, monthNumber, monthOf, weekOf, type Task } from './planner'
 import { project } from './repeats'
 
 const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + t.minutes, 0)
@@ -25,8 +26,12 @@ export function report(data: Planner, date: string, weekly: boolean) {
   const all = group('all', '全部安排', tasks)
   const days = dates.map(d => group(d, monthNumber(d) + '月' + dayNumber(d) + '日', tasks.filter(t => t.date === d)))
   const active = days.filter(day => day.done)
-  const byCategory = categories.map(c => group(c, labels[c], tasks.filter(t => t.category === c)))
-  const byGoal = data.goals.map(g => group('goal:' + g.id, g.title, tasks.filter(t => t.goalId === g.id)))
+  const byCategory = categoryOptions(data.customCategories).map(c => ({
+    ...group(c.id, c.label, tasks.filter(t => t.category === c.id)), tone: c.tone,
+  }))
+  const byGoal = data.goals.map(g => ({
+    ...group('goal:' + g.id, g.title, tasks.filter(t => t.goalId === g.id)), icon: g.icon,
+  }))
     .filter(g => g.total)
   const missing = tasks.filter(t => !t.minutes).length
   return { dates, all, days, active, byCategory, byGoal, missing }
