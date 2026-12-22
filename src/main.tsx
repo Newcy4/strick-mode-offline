@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight,
+  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, Check, ChevronLeft, ChevronRight,
   Clock3, Coffee, Columns3, Dumbbell, Eye, EyeOff, GripVertical, Inbox, Menu,
   PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, StickyNote, Target, Undo2, X,
 } from 'lucide-react'
@@ -15,10 +15,12 @@ import { Dialog } from './Dialog'
 import { GoalPanel } from './GoalPanel'
 import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
+import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
 import { deleteOnce, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { useDrag } from './drag'
 import './styles.css'
+import './statistics.css'
 
 const icons = { work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 function App() {
@@ -37,6 +39,7 @@ function App() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [statistics, setStatistics] = useState(false)
   const [detail, setDetail] = useState('')
   const [editing, setEditing] = useState<Task>()
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
@@ -186,7 +189,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || goalPanel || manager || settings || detail || drag || e.isComposing) return
+      if (editing || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -304,6 +307,7 @@ function App() {
         {categories.map(c => <button key={c} className={c} aria-pressed={category === c} onClick={() => setCategory(c)}><i />{labels[c]}</button>)}
         <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!history.current.length} onClick={undo}><Undo2 /></button>
         <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
+        <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setStatistics(true)}><ChartColumn /><span>统计</span></button>
         <button className="visibility" aria-pressed={hideDone} title={hideDone ? '显示已完成' : '隐藏已完成'} onClick={() => setHideDone(!hideDone)}>
           {hideDone ? <EyeOff /> : <Eye />}<span>{hideDone ? '显示已完成' : '隐藏已完成'}</span>
         </button>
@@ -315,6 +319,8 @@ function App() {
         </div>
       </div>
     </main>
+    {statistics && <Statistics data={stored} cursor={cursor} today={today} view={view} close={() => setStatistics(false)}
+      openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
     {detail && <Dialog title={monthNumber(detail) + '月' + dayNumber(detail) + '日 周' + weekdays[weekday(detail)]} close={() => setDetail('')}>
       <div className="detail-list" {...zone('detail' + detail, detail)} data-scroll>
         {tasks.filter(t => t.date === detail).map(t => card(t, 'detail'))}

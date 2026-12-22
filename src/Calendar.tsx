@@ -50,6 +50,17 @@ type ProgressProps = {
   drop: (id: string) => { 'data-zone': string; 'data-date': string; 'data-over'?: boolean }
 }
 
+export function ProgressRing({ percent }: { percent: number }) {
+  return <div className="ring">
+    <svg viewBox="0 0 88 88" aria-hidden="true">
+      <circle cx="44" cy="44" r="39" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="8" />
+      <circle cx="44" cy="44" r="39" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="8"
+        pathLength="100" strokeDasharray={percent + ' 100'} transform="rotate(-90 44 44)" />
+    </svg>
+    <b>{percent}<small>%</small></b>
+  </div>
+}
+
 export function Progress({ tasks, period, week, cursor, today, goals, draggingOverGoal, openGoals, openDay, drop }: ProgressProps) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -107,14 +118,7 @@ export function Progress({ tasks, period, week, cursor, today, goals, draggingOv
 
   return <section className="progress">
     <div className="week-summary">
-      <div className="ring">
-        <svg viewBox="0 0 88 88" aria-hidden="true">
-          <circle cx="44" cy="44" r="39" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="8" />
-          <circle cx="44" cy="44" r="39" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="8"
-            pathLength="100" strokeDasharray={percent + ' 100'} transform="rotate(-90 44 44)" />
-        </svg>
-        <b>{percent}<small>%</small></b>
-      </div>
+      <ProgressRing percent={percent} />
       <div><h2>{period}进度</h2><p><span>已完成 </span>{done} / {scheduled.length} 项</p></div>
     </div>
     <button className="day-summary" onClick={() => openDay(date)}>

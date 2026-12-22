@@ -238,6 +238,12 @@ footer { gap: 8px; margin-top: 18px; }
   .toolbar h1 { font-size: 15px; }
   .view-switch button,.filters button { padding-inline: 4px; }
 }
+@media (max-width: 345px) {
+  .toolbar { gap: 2px; }
+  .toolbar .today-button { padding-inline: 3px; }
+  .toolbar .view-switch button { padding-inline: 2px; }
+  .toolbar .primary { width: 28px; }
+}
 @media (max-height: 600px) {
   .mini { display: none; }
 }
