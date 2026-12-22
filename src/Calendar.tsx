@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Target, Plus } from 'lucide-react'
 import { GoalMeter } from './GoalPanel'
 import { goalStats, type Goal } from './goals'
@@ -53,13 +53,35 @@ type ProgressProps = {
 export function Progress({ tasks, period, week, cursor, today, goals, draggingOverGoal, openGoals, openDay, drop }: ProgressProps) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const [keepRows, setKeepRows] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const more = goals.length > 3
   const expanded = more && (hovered || focused || draggingOverGoal)
-  const shown = expanded ? goals : goals.slice(0, 3)
+  const shown = expanded || keepRows ? goals : goals.slice(0, 3)
+  useEffect(() => {
+    if (!expanded) {
+      if (!keepRows) return
+      // Keep the rows in place until the closing transition finishes. A quick
+      // re-entry reverses the transition and cancels this cleanup.
+      let cancelled = false
+      const transitions = panel.current?.getAnimations() ?? []
+      Promise.allSettled(transitions.map(t => t.finished)).then(() => {
+        if (!cancelled) {
+          setKeepRows(false)
+          setScrolled(false)
+        }
+      })
+      return () => { cancelled = true }
+    }
+    if (!keepRows) {
+      list.current?.scrollTo(0, 0)
+      setKeepRows(true)
+    }
+  }, [expanded, keepRows])
   useEffect(() => {
     if (!expanded) return
-    list.current?.scrollTo(0, 0)
     function dismiss(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       setHovered(false)
@@ -75,6 +97,14 @@ export function Progress({ tasks, period, week, cursor, today, goals, draggingOv
   const remaining = scheduled.filter(t => t.date === date && !t.done)
   const minutes = remaining.reduce((sum, t) => sum + t.minutes, 0)
   const dateLabel = date === today ? '今日' : monthNumber(date) + '月' + dayNumber(date) + '日'
+  function goalContent(goal: Goal) {
+    return <>
+      <strong><Target /><span>{goal.title}</span></strong>
+      <GoalMeter goal={goal} stats={goalStats(goal, tasks, cursor)} />
+      <ChevronRight />
+    </>
+  }
+
   return <section className="progress">
     <div className="week-summary">
       <div className="ring">
@@ -97,14 +127,17 @@ export function Progress({ tasks, period, week, cursor, today, goals, draggingOv
       onPointerLeave={() => setHovered(false)}
       onFocus={e => { if (e.target.matches(':focus-visible')) setFocused(true) }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}>
-      {!!goals.length && <div ref={list} className={'goal-list' + (expanded ? ' expanded-list' : '')} data-scroll={expanded || undefined}>
-        {shown.map(goal => <button className="goal-summary" key={goal.id}
-          onClick={() => openGoals(goal.id)} {...drop(goal.id)}
-          title={goal.title}>
-          <strong><Target /><span>{goal.title}</span></strong>
-          <GoalMeter goal={goal} stats={goalStats(goal, tasks, cursor)} />
-          <ChevronRight />
-        </button>)}
+      {scrolled && <div className="goal-backdrop" aria-hidden="true">
+        {goals.slice(0, 3).map(goal => <div className="goal-line" key={goal.id}>{goalContent(goal)}</div>)}
+      </div>}
+      {!!goals.length && <div ref={panel} className={'goal-panel' + (expanded ? ' is-open' : '')}
+        style={{ '--goal-count': goals.length } as CSSProperties}>
+        <div ref={list} className={'goal-list' + (expanded ? ' expanded-list' : '')} data-scroll={expanded || undefined}
+          onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>
+          {shown.map((goal, index) => <button className="goal-summary goal-line" key={goal.id}
+            inert={!expanded && (scrolled || index >= 3)} onClick={() => openGoals(goal.id)} {...drop(goal.id)}
+            title={goal.title}>{goalContent(goal)}</button>)}
+        </div>
       </div>}
       {!goals.length && <button className="goal-empty" onClick={() => openGoals()}>
         <strong><Target />设定目标<Plus /></strong>
