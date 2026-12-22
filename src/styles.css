@@ -443,7 +443,8 @@ dialog:has(.goals) { width: min(510px,94vw); }
 .expanded .goal-head { border-radius: 10px 10px 0 0; background: #eff8f2; }
 .goal-heading>svg { color: var(--muted); width: 15px; }
 .expanded .goal-heading>svg { transform: rotate(180deg); }
-.goal-icon { height: 30px; width: 30px; flex-shrink: 0; display: grid; place-items: center; background: #e6f5ec; color: var(--green); border-radius: 9px; }
+.goal-icon { height: 30px; width: 30px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--green); border-radius: 9px; }
+.goal-icon:has(>svg) { background: #e6f5ec; }
 .goal-icon svg { height: 17px; width: 17px; }
 .goal-info { display: grid; gap: 3px; flex: 1; min-width: 0; grid-template-columns: minmax(0,1fr); }
 .goal-title { display: flex; align-items: center; gap: 6px; }
