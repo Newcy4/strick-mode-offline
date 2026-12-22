@@ -208,12 +208,16 @@ function App() {
     if (task.done !== done) animateCompletion(task)
     let message = '已完成「' + task.title + '」'
     if (!done) message = task.actual ? '已取消完成并清除实际时间' : '已标记为未完成'
-    else if (task.done) message = actual ? '已保存实际时间' : '已清除实际时间'
+    else if (task.done) message = '已保存实际时间'
     const next = tasks.map(t => t.id === task.id ? { ...t, done, actual, demo: actual ? false : t.demo } : t)
     commit({ ...data, tasks: next }, message)
   }
   function toggle(task: Task) {
     changeCompletion(task, !task.done)
+  }
+  function recordTime(target: TimeTarget) {
+    if (target.task.actual) setEditing(target.task)
+    else setRecording(target)
   }
   function animateCompletion(task: Task) {
     const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -290,7 +294,7 @@ function App() {
         {inPool && <GripVertical className="grip" />}
         <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
         {!compact && <div className="tag"><Icon /><span>{label}</span>
-          {t.done && <TimeButton task={t} record={setRecording} />}
+          {t.done && !t.actual && <TimeButton task={t} record={recordTime} />}
         </div>}
         {!compact && <TaskDuration task={t} />}
         {inPool && t.repeat && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
@@ -300,7 +304,7 @@ function App() {
           {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
           {!inPool && t.notes && !t.repeat && <StickyNote />}
         </div>}
-        {!inPool && <TaskTick task={t} toggle={toggle} record={setRecording} />}
+        {!inPool && <TaskTick task={t} toggle={toggle} record={recordTime} />}
       </article>
     </div>
   }
@@ -408,7 +412,7 @@ function App() {
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
-      repeat={openManager} editTask={setEditing} toggle={toggle} record={setRecording} addTask={goalId => add(cursor, goalId)} />}
+      repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
     {recording && <TimePopover target={recording} close={() => setRecording(undefined)} save={actual => {
       changeCompletion(recording.task, true, actual)
       setRecording(undefined)

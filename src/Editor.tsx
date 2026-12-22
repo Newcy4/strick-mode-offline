@@ -3,7 +3,8 @@ import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings, X } f
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
-import { addDays, weekday, weekOf, type Task } from './planner'
+import { addDays, elapsed, weekday, weekOf, type Task } from './planner'
+import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
@@ -44,13 +45,15 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
     task.id ? addDays(monday, 7) : weekOf(initial.date || cursor)[0]
   const [start, setStart] = useState(first)
   const repeating = pattern !== 'once'
+  const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
+  const canSave = !!task.title.trim() && !invalidTime && (pattern !== 'days' || !!days.length)
   const [creating, setCreating] = useState(false)
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
   const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close}>
     <form className="task-form" onSubmit={e => {
       e.preventDefault()
       const title = task.title.trim()
-      if (!title) return
+      if (!canSave) return
       if (!repeating) {
         save({ ...task, category, title, demo: false })
         return
@@ -115,6 +118,11 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           <input aria-label="预计用时" type="number" placeholder="不限" min="0" max="1440" value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
         </div>
       </div>
+      {task.done && !repeating && <div className="editor-actual">
+        <ActualTimeFields value={task.actual}
+          change={time => update({ actual: time.start || time.end || time.nextDay ? time : undefined })}
+          clear={() => update({ actual: undefined })} />
+      </div>}
       <div className="goal-choice">
         <GoalSymbol icon={goal?.icon} />
         <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => {
@@ -134,7 +142,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined })}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
-        <button type="submit" className="primary" disabled={!task.title.trim() || (pattern === 'days' && !days.length)}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>
+        <button type="submit" className="primary" disabled={!canSave}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>
       </footer>
     </form>
     {creating && <GoalForm close={() => setCreating(false)} save={goal => {
