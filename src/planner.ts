@@ -1,0 +1,95 @@
+export const labels = { work: '工作', study: '学习', health: '运动', life: '生活' }
+export type Category = keyof typeof labels
+export const categories = Object.keys(labels) as Category[]
+export type Task = {
+  id: string
+  title: string
+  category: Category
+  minutes: number
+  date: string // An empty date means the task is in the unscheduled pool.
+  done: boolean
+  notes: string
+  demo?: boolean
+}
+export type View = 'week' | 'month'
+export const weekdays = ['一', '二', '三', '四', '五', '六', '日']
+export const key = 'strick-mode.tasks.v1'
+
+const pad = (value: number) => String(value).padStart(2, '0')
+export const dateKey = (date = new Date()) =>
+  [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
+const localDate = (date: string) => new Date(date + 'T12:00:00')
+export const dayNumber = (date: string) => Number(date.slice(-2))
+export const monthNumber = (date: string) => Number(date.slice(5, 7))
+export const monthTitle = (date: string) => date.slice(0, 4) + '年' + monthNumber(date) + '月'
+export const weekday = (date: string) => (localDate(date).getDay() + 6) % 7
+export function addDays(date: string, days: number) {
+  const value = localDate(date)
+  value.setDate(value.getDate() + days)
+  return dateKey(value)
+}
+export function monthStart(date: string, offset = 0) {
+  const value = localDate(date)
+  value.setMonth(value.getMonth() + offset, 1)
+  return dateKey(value)
+}
+export function weekOf(date: string) {
+  return Array.from({ length: 7 }, (_, i) => addDays(date, i - weekday(date)))
+}
+export function monthOf(date: string) {
+  const first = monthStart(date)
+  const last = addDays(monthStart(date, 1), -1)
+  const days = Math.ceil((weekday(first) + dayNumber(last)) / 7) * 7
+  return Array.from({ length: days }, (_, i) => addDays(first, i - weekday(first)))
+}
+export function duration(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours && hours + ' 小时', rest && rest + ' 分钟'].filter(Boolean).join(' ')
+}
+
+// Array order is shared between views. Anchor by task ID so filtering never
+// changes which two visible cards the user is dropping between.
+export function move(tasks: Task[], id: string, date: string, before?: string) {
+  const task = tasks.find(t => t.id === id)
+  if (!task || before === id) return tasks
+  const result = tasks.filter(t => t.id !== id)
+  const index = result.findIndex(t => t.id === before && t.date === date)
+  result.splice(index < 0 ? result.length : index, 0, { ...task, date })
+  return result
+}
+
+export function examples(today: string): Task[] {
+  const week = weekOf(today)
+  const rows: [number, string, Category, number][] = [
+    [-1, '整理旅行照片', 'life', 45],
+    [-1, '阅读《设计心理学》', 'study', 30],
+    [-1, '更新个人作品集', 'work', 60],
+    [-1, '游泳训练', 'health', 45],
+    [-1, '给绿植换盆', 'life', 20],
+    [0, '周会准备', 'work', 30],
+    [0, '英语听力', 'study', 20],
+    [0, '慢跑 3 公里', 'health', 30],
+    [1, '梳理产品需求', 'work', 60],
+    [1, '界面设计', 'work', 90],
+    [1, '力量训练', 'health', 45],
+    [1, '读书笔记', 'study', 30],
+    [2, '晨间拉伸', 'health', 15],
+    [2, '项目评审', 'work', 60],
+    [2, '采购食材', 'life', 30],
+    [3, '学习 React', 'study', 45],
+    [3, '整理设计稿', 'work', 60],
+    [4, '项目复盘', 'work', 45],
+    [4, '羽毛球', 'health', 60],
+    [4, '和朋友聚餐', 'life', 90],
+    [5, '公园骑行', 'health', 90],
+    [5, '看一场电影', 'life', 120],
+    [6, '家庭大扫除', 'life', 60],
+    [6, '每周回顾', 'study', 30],
+  ]
+  return rows.map(([day, title, category, minutes], i) => ({
+    id: 'sample-' + i, title, category, minutes, date: week[day] || '',
+    done: day >= 0 && (day < weekday(today) || (day === weekday(today) && rows[i - 1][0] !== day)),
+    demo: true, notes: '',
+  }))
+}

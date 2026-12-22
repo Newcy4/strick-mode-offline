@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import type { Task } from './planner'
+
+type Target = { zone: string; date: string; before?: string }
+type Drag = { task: Task; x: number; y: number; target?: Target }
+
+function locate(x: number, y: number, id: string): Target | undefined {
+  const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-zone]')
+  if (!zone) return
+  const cards = [...zone.querySelectorAll<HTMLElement>('[data-task]')]
+  const before = cards.find(card => {
+    const box = card.getBoundingClientRect()
+    return card.dataset.task !== id && y < box.top + box.height / 2
+  })
+  return { zone: zone.dataset.zone!, date: zone.dataset.date!, before: before?.dataset.task }
+}
+
+function scrollEdge(x: number, y: number) {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-scroll]')
+  if (!el) return
+  const box = el.getBoundingClientRect()
+  const delta = (p: number, min: number, max: number) =>
+    p < min + 26 ? -7 : p > max - 26 ? 7 : 0
+  const dx = delta(x, box.left, box.right)
+  const dy = delta(y, box.top, box.bottom)
+  if (dx || dy) return { el, dx, dy }
+}
+
+export function useDrag(onMove: (task: Task, date: string, before?: string) => void) {
+  const [drag, setDrag] = useState<Drag>()
+  const cancel = useRef<(() => void) | null>(null)
+  useEffect(() => () => cancel.current?.(), [])
+
+  function start(event: PointerEvent<HTMLElement>, task: Task) {
+    if (event.button !== 0 || !event.isPrimary || cancel.current) return
+    // Leave the title area available for scrolling long lists on touchscreens.
+    if (event.pointerType === 'touch' && (event.target as Element).closest('.pool .card-title, .day .card-title, .detail .card-title')) return
+    const card = event.currentTarget
+    const { clientX, clientY, pointerId } = event
+    let active = false
+    let frame = 0
+    let x = clientX
+    let y = clientY
+
+    let last: Drag | undefined
+    let edge: ReturnType<typeof scrollEdge>
+    let entered = 0
+    function follow() {
+      // Wait for a deliberate hover so crossing the edge from the pool
+      // doesn't slide a different day underneath the pointer.
+      const next = scrollEdge(x, y)
+      if (next?.el !== edge?.el || next?.dx !== edge?.dx || next?.dy !== edge?.dy) {
+        entered = performance.now()
+      }
+      edge = next
+      if (edge && performance.now() - entered > 220) edge.el.scrollBy(edge.dx, edge.dy)
+      const target = locate(x, y, task.id)
+      if (last?.x !== x || last.y !== y || last.target?.zone !== target?.zone || last.target?.before !== target?.before) {
+        last = { task, x, y, target }
+        setDrag(last)
+      }
+      frame = requestAnimationFrame(follow)
+    }
+    function move(e: globalThis.PointerEvent) {
+      if (e.pointerId !== pointerId) return
+      x = e.clientX
+      y = e.clientY
+      if (!active && Math.hypot(x - clientX, y - clientY) >= 5) {
+        active = true
+        card.setPointerCapture(pointerId)
+        document.body.classList.add('dragging')
+        follow()
+      }
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') cleanup()
+    }
+    function cleanup() {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', drop)
+      window.removeEventListener('pointercancel', cleanup)
+      window.removeEventListener('blur', cleanup)
+      window.removeEventListener('keydown', escape)
+      cancel.current = null
+      cancelAnimationFrame(frame)
+      document.body.classList.remove('dragging')
+      if (!active) return
+      setDrag(undefined)
+      // The synthetic click after releasing a pointer must not open the editor.
+      const block = (e: MouseEvent) => e.stopPropagation()
+      window.addEventListener('click', block, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', block, true), 0)
+    }
+    function drop(e: globalThis.PointerEvent) {
+      if (pointerId !== e.pointerId) return
+      const target = active && locate(e.clientX, e.clientY, task.id)
+      cleanup()
+      if (target) onMove(task, target.date, target.before)
+    }
+    cancel.current = cleanup
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', drop)
+    window.addEventListener('pointercancel', cleanup)
+    window.addEventListener('blur', cleanup)
+    window.addEventListener('keydown', escape)
+  }
+  return { drag, start }
+}
