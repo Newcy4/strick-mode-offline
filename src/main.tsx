@@ -11,7 +11,6 @@ import {
   monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
-import { CategorySettings } from './CategorySettings'
 import { categoryOptions, type Category } from './categories'
 import { Editor } from './Editor'
 import { Dialog } from './Dialog'
@@ -41,7 +40,6 @@ function App() {
   const [cursor, setCursor] = useState(today)
   const [view, setView] = useState<View>('week')
   const [filter, setCategory] = useState<Category | 'all'>('all')
-  const [categorySettings, setCategorySettings] = useState(false)
   const categories = categoryOptions(stored.customCategories)
   const category = categories.some(c => c.id === filter) ? filter : 'all'
   const categoryFor = (id: Category) => categories.find(c => c.id === id) ?? categories[0]
@@ -199,7 +197,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || goalPanel || manager || settings || categorySettings || statistics || detail || drag || e.isComposing) return
+      if (editing || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -354,16 +352,13 @@ function App() {
       repeat={openManager} editTask={setEditing} toggle={toggle} addTask={goalId => add(cursor, goalId)} />}
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
-    {editing && <Editor categories={categories} goals={goals} cursor={cursor} draft={draft} saveRule={saveRule}
+    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule}
+      saveCategories={customCategories => commit({ ...stored, customCategories }, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => { commit(deleteOnce(data, editing), editing.repeat ? '已删除本次任务' : '已删除任务'); closeEditor() }} />}
-    {categorySettings && <CategorySettings data={stored} close={() => setCategorySettings(false)}
-      save={customCategories => commit({ ...stored, customCategories }, '已更新分类')} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <ThemePicker {...appearance} />
       <div className="options">
-        <h3>任务分类</h3>
-        <button onClick={() => { setSettings(false); setCategorySettings(true) }}><Tag />自定义分类</button>
         <h3>本地数据</h3><p>任务和目标只保存在当前浏览器。清除网站数据前，请先导出备份。</p>
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}

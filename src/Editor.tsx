@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
-import type { CategoryOption } from './categories'
+import { categoryOptions, type CustomCategory } from './categories'
+import { CategorySettings } from './CategorySettings'
 import { addDays, weekday, weekOf, type Task } from './planner'
 import { Dialog } from './Dialog'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
 import type { WeeklyRule } from './repeats'
-import type { Goal } from './goals'
+import type { Goal, Planner } from './goals'
 
 type EditorProps = {
-  categories: CategoryOption[]
-  goals: Goal[]
+  data: Planner
+  saveCategories: (next: CustomCategory[]) => void
   cursor: string
   draft?: RepeatDraft
   saveRule: (rule: WeeklyRule, previous?: WeeklyRule) => void
@@ -23,8 +24,12 @@ type EditorProps = {
   remove: () => void
 }
 
-export function Editor({ categories, cursor, draft, saveRule, goals, newGoal, initial, today, close, save, remove }: EditorProps) {
+export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, today, close, save, remove }: EditorProps) {
+  const { goals, customCategories } = data
+  const categories = categoryOptions(customCategories)
+  const [customizing, setCustomizing] = useState(false)
   const [task, setTask] = useState(initial)
+  const category = categories.some(c => c.id === task.category) ? task.category : 'work'
   const previous = draft?.previous
   const schedule = previous?.schedule
   const goal = goals.find(g => g.id === task.goalId)
@@ -39,16 +44,16 @@ export function Editor({ categories, cursor, draft, saveRule, goals, newGoal, in
   const repeating = pattern !== 'once'
   const [creating, setCreating] = useState(false)
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
-  return <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close}>
+  const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close}>
     <form className="task-form" onSubmit={e => {
       e.preventDefault()
       const title = task.title.trim()
       if (!title) return
       if (!repeating) {
-        save({ ...task, title, demo: false })
+        save({ ...task, category, title, demo: false })
         return
       }
-      const { category, minutes, goalId, notes } = task
+      const { minutes, goalId, notes } = task
       saveRule({
         id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0],
         schedule: pattern === 'count' ? { count: Number(amount) } : { days },
@@ -58,9 +63,12 @@ export function Editor({ categories, cursor, draft, saveRule, goals, newGoal, in
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
       <div className="field"><strong>分类</strong>
-        <div className="choices category-choices">{categories.map(c =>
-          <button key={c.id} type="button" className={c.tone} aria-pressed={task.category === c.id}
-            onClick={() => update({ category: c.id })}><i />{c.label}</button>)}</div>
+        <div className="choices category-choices">
+          {categories.map(c => <button key={c.id} type="button" className={c.tone} aria-pressed={category === c.id}
+            onClick={() => update({ category: c.id })}><i />{c.label}</button>)}
+          <button type="button" className="customize-category" aria-haspopup="dialog"
+            onClick={() => setCustomizing(true)}><Plus />自定义</button>
+        </div>
       </div>
       {task.repeat ? <p className="goal-hint">重复任务 · 编辑或删除仅影响这一次。整组修改请打开任务池的「重复任务」。</p> :
         <PatternPicker pattern={pattern} locked={!!draft} setPattern={next => {
@@ -122,4 +130,12 @@ export function Editor({ categories, cursor, draft, saveRule, goals, newGoal, in
       setCreating(false)
     }} />}
   </Dialog>
+  return <>
+    {editor}
+    {customizing && <CategorySettings data={data} close={() => setCustomizing(false)} save={(next, created) => {
+      saveCategories(next)
+      if (created) update({ category: created })
+      setCustomizing(false)
+    }} />}
+  </>
 }

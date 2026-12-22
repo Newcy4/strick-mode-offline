@@ -526,12 +526,19 @@ dialog:has(.goals) { width: min(510px,94vw); }
 
 /* Custom categories and goal icons */
 .category-choices { flex-wrap: wrap; max-height: 130px; overflow-y: auto; padding: 1px; }
-.field .category-choices button { padding: 0 8px; min-width: 60px; flex: 1 0 auto; }
-.category-list { max-height: 30dvh; overflow: auto; margin-bottom: 10px; }
+.field .category-choices button { padding: 0 6px; min-width: 60px; flex: 0 0 auto; }
+.category-choices .customize-category { border: 1px dashed var(--outline); color: var(--accent); gap: 3px; }
+.category-choices .customize-category:hover { background: var(--wash); }
+.category-choices button:focus-visible { outline-offset: -2px; }
+.category-list { max-height: 30dvh; overflow: auto; margin-top: 18px; border-top: 1px solid var(--line); }
+.category-list h3 { margin: 14px 0 6px; font-size: 13px; }
 .category-list button { width: 100%; padding: 10px; gap: 8px; }
 .category-list button:is(:hover,[aria-pressed=true]) { background: var(--tint); color: var(--color); }
 .category-list i { width: 10px; height: 10px; background: var(--dot); border-radius: 50%; }
 .category-list svg { margin-left: auto; width: 15px; color: var(--muted); }
+@media (max-width: 472px) {
+  .field .category-choices button { min-width: calc((100% - 10px) / 3); gap: 4px; }
+}
 .swatches { display: flex; align-items: center; justify-content: space-between; padding: 4px; margin: 14px 0; }
 .swatches button { background: var(--dot); border-radius: 50%; width: min(26px,7vw); aspect-ratio: 1; }
 .swatches button:hover { box-shadow: 0 0 0 4px var(--tint); }
