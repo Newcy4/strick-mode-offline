@@ -22,11 +22,14 @@ import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
 import { deleteOnce, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { useDrag } from './drag'
+import { ThemePicker, useTheme } from './Theme'
 import './styles.css'
 import './statistics.css'
+import './themes.css'
 
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 function App() {
+  const appearance = useTheme()
   const [initial] = useState(readPlanner)
   const [stored, setData] = useState<Planner>(initial ?? { tasks: [], goals: [], rules: [], skipped: [] })
   const [manager, setManager] = useState<{ goalId?: string }>()
@@ -267,10 +270,16 @@ function App() {
   }
 
   const shift = (step: number) => navigate(weekly ? addDays(cursor, step * 7) : monthStart(cursor, step))
-  return <div className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
+  return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
     <aside>
-      <div className="brand"><img src="/mark.svg" alt="" />Strick Mode
+      <div className="brand">
+        <svg className="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="11" fill="var(--primary)" />
+          <path fill="var(--on-primary)" d="M8 16 14 7h15l-6 9Z" />
+          <path fill="var(--mark-detail)" d="M7 29l6-9h15l-6 9Z" />
+        </svg>
+        Strick Mode
         <button className="icon desktop" aria-label="收起侧边栏" onClick={() => setCollapsed(true)}><PanelLeftClose /></button>
         <button className="icon mobile" aria-label="关闭" onClick={() => setDrawer(false)}><X /></button>
       </div>
@@ -351,6 +360,7 @@ function App() {
     {categorySettings && <CategorySettings data={stored} close={() => setCategorySettings(false)}
       save={customCategories => commit({ ...stored, customCategories }, '已更新分类')} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
+      <ThemePicker {...appearance} />
       <div className="options">
         <h3>任务分类</h3>
         <button onClick={() => { setSettings(false); setCategorySettings(true) }}><Tag />自定义分类</button>

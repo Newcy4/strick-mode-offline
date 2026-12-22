@@ -1,0 +1,161 @@
+/* Both the board and the small settings previews use these palettes. */
+[data-theme] {
+  --primary: var(--accent);
+  --on-primary: white;
+  --primary-hover: color-mix(in srgb, var(--primary) 87%, black);
+  --mark-detail: color-mix(in srgb, var(--on-primary) 72%, var(--primary));
+  --heading: color-mix(in srgb, var(--accent) 45%, #15171b);
+  --caption: color-mix(in srgb, var(--accent) 32%, #64666c);
+  --wash: color-mix(in srgb, var(--banner) 75%, white);
+  --pale: color-mix(in srgb, var(--banner) 46%, white);
+  --popover: color-mix(in srgb, var(--banner) 26%, white);
+  --active-border: color-mix(in srgb, var(--meter) 34%, var(--banner));
+  --outline: color-mix(in srgb, var(--meter) 65%, white);
+  --track: color-mix(in srgb, var(--heading) 11%, var(--banner));
+  --pending: color-mix(in srgb, var(--meter) 15%, var(--banner));
+  --scene: linear-gradient(90deg, var(--banner) 28%, transparent 56%),
+           url('/valley.svg'), linear-gradient(var(--landscape),var(--landscape));
+}
+[data-theme="forest"] {
+  --accent: #167554;
+  --primary-hover: #105c42;
+  --meter: #259463;
+  --banner: #e1f1e7;
+  --active-border: #addcc3;
+  --pale: #eff8f3;
+  --heading: #173e31;
+  --caption: #4b6d60;
+  --mark-detail: #b9efae;
+  --scene: url('/valley.svg');
+}
+[data-theme="ink"] {
+  --accent: #242423;
+  --meter: #393937;
+  --banner: #f1f1ef;
+  --landscape: #909090;
+  --active-border: #aaa9a5;
+}
+[data-theme="sunshine"] {
+  --accent: #82580a;
+  --primary: #ffda55;
+  --primary-hover: #f7c634;
+  --on-primary: #392c0c;
+  --meter: #d9a112;
+  --banner: #fff3c8;
+  --landscape: #ca9843;
+  --heading: #483209;
+}
+[data-theme="ocean"] {
+  --accent: #2763b5;
+  --meter: #4181cf;
+  --banner: #e2efff;
+  --landscape: #518ac4;
+}
+[data-theme="iris"] {
+  --accent: #7050ac;
+  --meter: #8968c1;
+  --banner: #f0e9fc;
+  --landscape: #8771b7;
+}
+[data-theme="rose"] {
+  --accent: #a84165;
+  --meter: #cc6085;
+  --banner: #fce7ed;
+  --landscape: #bf6b84;
+}
+
+/* The landscape keeps its original light and shadow in each palette. */
+.progress,.stat-summary,.theme-preview {
+  background-color: var(--banner);
+  background-image: var(--scene);
+  background-blend-mode: normal, luminosity, normal;
+  background-repeat: no-repeat;
+  background-position: right center;
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .progress {
+    background-image: linear-gradient(90deg,var(--banner) 79%,transparent 91%),var(--scene);
+    background-blend-mode: normal, normal, luminosity, normal;
+  }
+}
+@media (max-width: 720px) {
+  .progress {
+    background-image: linear-gradient(90deg,var(--banner) 55%,color-mix(in srgb,var(--banner) 85%,transparent) 84%),var(--scene);
+    background-blend-mode: normal, normal, luminosity, normal;
+  }
+}
+@media (max-width: 785px) {
+  .stat-summary { background-image: none; }
+}
+@media (max-width: 640px) {
+  .stat-summary button {
+    background-image: var(--scene);
+    background-blend-mode: normal, luminosity, normal;
+    background-size: 43% 100%;
+    background-position: right center;
+    background-repeat: no-repeat;
+  }
+}
+
+/* A quiet paper surface for the monochrome board. Keep the user's emoji
+   backgrounds and the real category swatches in the color editors. */
+.app[data-theme="ink"] {
+  color: #272725;
+  --line: #e7e7e4;
+  --soft: #f7f7f6;
+  --muted: #777772;
+}
+.app[data-theme="ink"] aside { background: #fafaf9; }
+.app[data-theme="ink"] :is(.progress,.stat-summary,.card,.primary,.goal-row) { border-radius: 7px; }
+.app[data-theme="ink"] .week-board .day-cell { border-radius: 7px; }
+.app[data-theme="ink"] .week-board .day-cell:not([data-over]) { background: #f6f6f5; }
+.app[data-theme="ink"] .week-board .today:not([data-over]) { background: #f1f1ef; box-shadow: inset 0 0 0 1px #cbcbc7; }
+.app[data-theme="ink"] :is(.card,.ghost) {
+  background: white; box-shadow: 0 1px 2px #22221d0a, inset 0 0 0 1px #e4e4e0;
+}
+.app[data-theme="ink"] .card.pool { border-color: transparent; }
+.app[data-theme="ink"] .card:hover { box-shadow: 0 2px 6px #17171112, inset 0 0 0 1px #cecec9; }
+.app[data-theme="ink"] :is(.card,.filter-options button,.stat-breakdown>button) {
+  --color: #61615d;
+  --dot: #a2a29e;
+  --tint: #f5f5f3;
+}
+.app[data-theme="ink"] .card.month { border-radius: 4px; }
+.app[data-theme="ink"] .done .tick { background: var(--accent); border-color: var(--accent); }
+.app[data-theme="ink"] .card-title { font-weight: 550; }
+.app[data-theme="ink"] :is(.tag,.duration,.filters,.day-date,.done .card-title) { color: #6d6d68; }
+.app[data-theme="ink"] .today .day-date { color: var(--accent); }
+.app[data-theme="ink"] .filter-options i { background: #92928e; }
+
+.theme-picker h3 { font-size: 14px; margin: 0 0 10px; }
+.theme-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.theme-options button {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; padding: 5px 5px 7px;
+  border: 1px solid var(--line); border-radius: 11px; font-size: 12px; font-weight: 500;
+  transition: border-color .15s,box-shadow .15s;
+}
+.theme-options button:hover { border-color: var(--outline); }
+.theme-options button[aria-pressed=true] {
+  color: var(--accent); font-weight: 650; border-color: var(--meter);
+  box-shadow: 0 0 0 1px var(--meter);
+}
+.theme-options button:focus-visible { outline-offset: 3px; }
+.theme-options button>span:last-child { display: flex; justify-content: center; align-items: center; gap: 4px; height: 17px; }
+.theme-options svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.theme-preview {
+  height: 42px; border-radius: 6px; background-size: 85% 100%; display: grid;
+  grid-template-columns: 19px 19%; align-content: center; gap: 4px 5px; padding-left: 9px;
+}
+.theme-preview i { border-radius: 4px; height: 3px; background: var(--meter); }
+.theme-preview i:first-child {
+  grid-row: span 2; align-self: center; width: 19px; height: 19px; border-radius: 50%;
+  border: 3px solid var(--meter); border-left-color: white; transform: rotate(35deg); background: none;
+}
+.theme-preview i:nth-child(2) { margin-top: 4px; }
+.theme-preview i:last-child { width: 70%; margin-bottom: 4px; opacity: .5; }
+.theme-picker p { margin-top: 8px; font-size: 12px; color: #a3503c; }
+@media (max-width: 410px) {
+  .theme-options { gap: 8px; }
+  .theme-preview { padding-left: 6px; height: 36px; background-size: 98% 100%; }
+  .theme-preview i:not(:first-child) { display: none; }
+}
