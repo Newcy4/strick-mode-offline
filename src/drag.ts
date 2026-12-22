@@ -25,6 +25,22 @@ function scrollEdge(x: number, y: number) {
   if (dx || dy) return { el, dx, dy }
 }
 
+// Escape can end the drag long before the pointer is released. Ignore the
+// resulting click, but never swallow a keyboard click or a new gesture.
+function blockReleaseClick() {
+  function clear() {
+    window.removeEventListener('pointerdown', clear, true)
+    window.removeEventListener('click', block, true)
+  }
+  function block(event: MouseEvent) {
+    if (!event.detail) return
+    clear()
+    event.stopPropagation()
+  }
+  window.addEventListener('pointerdown', clear, true)
+  window.addEventListener('click', block, true)
+}
+
 export function useDrag<T extends { id: string }>(onMove: (task: T, date: string, before: string | undefined, zone: string) => void) {
   const [drag, setDrag] = useState<Drag<T>>()
   const cancel = useRef<(() => void) | null>(null)
@@ -85,10 +101,7 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
       document.body.classList.remove('dragging')
       if (!active) return
       setDrag(undefined)
-      // The synthetic click after releasing a pointer must not open the editor.
-      const block = (e: MouseEvent) => e.stopPropagation()
-      window.addEventListener('click', block, { capture: true, once: true })
-      setTimeout(() => window.removeEventListener('click', block, true), 0)
+      blockReleaseClick()
     }
     function drop(e: globalThis.PointerEvent) {
       if (pointerId !== e.pointerId) return
