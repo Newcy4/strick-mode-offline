@@ -10,6 +10,7 @@ export type Task = {
   done: boolean
   notes: string
   goalId?: string
+  repeat?: { id: string; week: string; slot: number; adjusted?: boolean }
   demo?: boolean
 }
 export type View = 'week' | 'month'

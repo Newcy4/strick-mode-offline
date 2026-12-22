@@ -1,3 +1,4 @@
+import type { WeeklyRule } from './repeats'
 import { categories, dateKey, examples, weekOf, type Task } from './planner'
 
 export const cycleNames = { week: '每周', month: '每月', total: '长期' }
@@ -14,15 +15,17 @@ export type Goal = {
 
 export type Planner = {
   tasks: Task[]
+  rules: WeeklyRule[]
+  skipped: string[]
   goals: Goal[] // The first goal is pinned on the board.
 }
-export const storageKey = 'strick-mode.planner.v2'
+export const storageKey = 'strick-mode.planner.v3'
 
 export function goalStats(goal: Goal, tasks: Task[], cursor: string) {
   const week = weekOf(cursor)
   const inPeriod = (date: string) => goal.cycle === 'total' ||
     (goal.cycle === 'week' ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7))
-  const linked = tasks.filter(t => t.goalId === goal.id && (!t.date || inPeriod(t.date)))
+  const linked = tasks.filter(t => t.goalId === goal.id && (t.date ? inPeriod(t.date) : !t.repeat || t.repeat.week === week[0]))
   const value = goal.manual?.value ?? linked.filter(t => t.date && t.done).length
   const percent = Math.min(100, value / goal.target * 100)
   const unit = goal.manual?.unit ?? '项'
@@ -43,17 +46,19 @@ function withExamples(tasks: Task[]): Planner {
     return sample ? { ...task, goalId: sample[0].id } : task
   })
   const goals = samples.map(([goal]) => goal).filter(g => linked.some(t => t.goalId === g.id))
-  return { tasks: linked, goals }
+  return { tasks: linked, goals, rules: [], skipped: [] }
 }
 
 // Keep the original key untouched so the first version can still be opened.
 export function readPlanner(): Planner | null {
   try {
-    const stored = localStorage.getItem(storageKey)
+    const stored = localStorage.getItem(storageKey) ?? localStorage.getItem('strick-mode.planner.v2')
     const old = stored === null && localStorage.getItem('strick-mode.tasks.v1')
     const data: Planner = stored !== null ? JSON.parse(stored) :
       withExamples(old ? JSON.parse(old) : examples(dateKey()))
-    if (Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
+    data.rules ??= []
+    data.skipped ??= []
+    if (Array.isArray(data.rules) && Array.isArray(data.skipped) && Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
         Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) return data
   } catch { /* Never replace unreadable data. */ }
   return null
@@ -61,7 +66,7 @@ export function readPlanner(): Planner | null {
 
 export function withoutExamples(data: Planner): Planner {
   const tasks = data.tasks.filter(t => !t.demo)
-  const goals = data.goals.filter(g => !g.demo || tasks.some(t => t.goalId === g.id))
+  const goals = data.goals.filter(g => !g.demo || data.rules.some(r => r.template.goalId === g.id) || tasks.some(t => t.goalId === g.id))
     .map(g => g.demo ? { ...g, demo: false } : g)
-  return { tasks, goals }
+  return { ...data, tasks, goals }
 }

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Check, ChevronDown, Link2, Pencil, Pin, Plus, Target, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, GripVertical, Link2, Pencil, Pin, Plus, Repeat2, Target, Trash2 } from 'lucide-react'
 import { Dialog } from './Dialog'
 import { cycleNames, goalStats, type Cycle, type Goal, type Planner } from './goals'
-import type { Task } from './planner'
+import { weekOf, type Task } from './planner'
+import { useDrag } from './drag'
+import { occurrence, stackPool } from './repeats'
 
 type GoalFormProps = {
   initial?: Goal
@@ -69,15 +71,19 @@ export function GoalMeter({ goal, stats }: { goal: Goal; stats: Stats }) {
   </span>
 }
 
-function LinkTasks({ goal, tasks, close, apply }: {
+function LinkTasks({ cursor, goal, tasks, close, apply }: {
+  cursor: string
   goal: Goal; tasks: Task[]; close: () => void; apply: (tasks: Task[]) => void
 }) {
-  const [selected, setSelected] = useState(() => new Set(tasks.filter(t => t.goalId === goal.id).map(t => t.id)))
+  const monday = weekOf(cursor)[0]
+  const inScope = (t: Task) => !t.repeat || t.repeat.week === monday
+  const available = tasks.filter(t => inScope(t) && (!t.goalId || t.goalId === goal.id))
+  const [selected, setSelected] = useState(() => new Set(available.filter(t => t.goalId === goal.id).map(t => t.id)))
   const [query, setQuery] = useState('')
-  const results = tasks.filter(t => (!t.goalId || t.goalId === goal.id) && t.title.includes(query.trim()))
+  const results = available.filter(t => t.title.includes(query.trim()))
   return <Dialog title="关联已有任务" close={close}>
     <input type="search" placeholder="搜索任务名称" aria-label="搜索任务" value={query} onChange={e => setQuery(e.target.value)} />
-    <p className="goal-hint">显示任务池和全部日期中未关联其他目标的任务。</p>
+    <p className="goal-hint">显示未关联其他目标的任务。重复任务仅显示所选周。</p>
     <div className="link-list">
       {results.map(t => <label key={t.id}>
         <input type="checkbox" checked={selected.has(t.id)} onChange={e => {
@@ -93,8 +99,8 @@ function LinkTasks({ goal, tasks, close, apply }: {
     <footer>
       <button className="quiet" onClick={close}>取消</button>
       <button className="primary" onClick={() => apply(tasks.map(t => {
-        if (selected.has(t.id)) return { ...t, goalId: goal.id }
-        return t.goalId === goal.id ? { ...t, goalId: undefined } : t
+        if (!inScope(t) || selected.has(t.id) === (t.goalId === goal.id)) return t
+        return occurrence(t, { goalId: selected.has(t.id) ? goal.id : undefined })
       }))}>保存关联（{selected.size}）</button>
     </footer>
   </Dialog>
@@ -108,50 +114,80 @@ type GoalPanelProps = {
   commit: (data: Planner, text: string) => void
   editTask: (task: Task) => void
   addTask: (goalId: string) => void
+  repeat: (goalId: string) => void
   toggle: (task: Task) => void
 }
 
-export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask, addTask, toggle }: GoalPanelProps) {
+export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask, addTask, repeat, toggle }: GoalPanelProps) {
   const { tasks, goals } = data
-  const [active, setActive] = useState(initialGoalId ?? goals[0]?.id ?? '')
+  const [active, setActive] = useState(initialGoalId ?? '')
+  const [sorting, setSorting] = useState(false)
+  function reorder(goal: Goal, index: number) {
+    if (index < 0 || index >= goals.length || goals[index].id === goal.id) return
+    const ordered = goals.filter(g => g.id !== goal.id)
+    ordered.splice(index, 0, goal)
+    commit({ ...data, goals: ordered }, '已调整目标顺序')
+  }
+  const { drag, start } = useDrag<Goal>((goal, _date, before) => {
+    const rest = goals.filter(g => g.id !== goal.id)
+    reorder(goal, before ? rest.findIndex(g => g.id === before) : rest.length)
+  })
   const [form, setForm] = useState<Goal | 'new'>()
   const [link, setLink] = useState<Goal>()
   function save(goal: Goal) {
     const creating = form === 'new'
     const next = creating ? [goal, ...goals] : goals.map(g => g.id === goal.id ? goal : g)
-    commit({ tasks, goals: next }, creating ? '已新建并置顶目标' : '已更新目标')
+    commit({ ...data, goals: next }, creating ? '已新建并置顶目标' : '已更新目标')
     setActive(goal.id)
     setForm(undefined)
   }
   function remove(goal: Goal) {
     const next = goals.filter(g => g.id !== goal.id)
     commit({
-      goals: next,
+      ...data, goals: next,
+      rules: data.rules.map(r => r.template.goalId === goal.id
+        ? { ...r, template: { ...r.template, goalId: undefined } } : r),
       tasks: tasks.map(t => t.goalId === goal.id ? { ...t, goalId: undefined } : t),
     }, '目标已删除，任务已保留')
     setForm(undefined)
     setActive(next[0]?.id ?? '')
   }
   return <Dialog title="我的目标" close={close}
-    action={<button className="primary" onClick={() => setForm('new')}><Plus />新建目标</button>}>
-    <div className="goals">
+    action={<div className="goal-controls">
+      {goals.length > 1 && <button className="sort-toggle" aria-pressed={sorting}
+        onClick={() => setSorting(!sorting)}>{sorting ? <Check /> : <GripVertical />}{sorting ? '完成排序' : '排序'}</button>}
+      {!sorting && <button className="primary" onClick={() => setForm('new')}><Plus />新建目标</button>}
+    </div>}>
+    {sorting && <p className="sort-hint">拖动左侧手柄调整顺序，首项会置顶到看板。</p>}
+    <div className={'goals' + (sorting ? ' sorting' : '')} data-zone="goals" data-date="" data-scroll>
       {goals.map((goal, index) => {
         const stats = goalStats(goal, tasks, cursor)
-        const open = goal.id === active
-        return <section key={goal.id} className={'goal-row' + (open ? ' expanded' : '')}>
-          <button className="goal-heading" aria-expanded={open} onClick={() => setActive(open ? '' : goal.id)}>
-            <span className="goal-icon">{stats.percent === 100 ? <Check /> : <Target />}</span>
+        const open = !sorting && goal.id === active
+        const over = drag?.target?.before === goal.id
+        return <section key={goal.id} data-sort-id={goal.id}
+          className={['goal-row', open && 'expanded', over && 'insert-before', drag?.task.id === goal.id && 'source'].filter(Boolean).join(' ')}>
+          {sorting && <button className="sort-handle" aria-label={'移动目标 ' + goal.title}
+            onPointerDown={e => start(e, goal)} onKeyDown={e => {
+              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+              e.preventDefault()
+              reorder(goal, index + (e.key === 'ArrowUp' ? -1 : 1))
+            }}><GripVertical /></button>}
+          <button className="goal-heading" aria-expanded={open} disabled={sorting} onClick={() => setActive(open ? '' : goal.id)}>
+            {!sorting && <span className="goal-icon">{stats.percent === 100 ? <Check /> : <Target />}</span>}
             <span className="goal-info">
-              <strong>{goal.title}</strong>
-              <span>{cycleNames[goal.cycle]} · {stats.period}{index === 0 && ' · 已置顶'}</span>
+              <span className="goal-title"><strong title={goal.title}>{goal.title}</strong>
+                {index === 0 && <Pin aria-label="已置顶" />}
+                <span>{cycleNames[goal.cycle]}</span>
+              </span>
               <GoalMeter goal={goal} stats={stats} />
             </span>
-            <ChevronDown />
+            {!sorting && <ChevronDown />}
           </button>
           {open && <div className="goal-body">
             <div className="goal-actions">
+              <small>{stats.period}</small>
               <button onClick={() => setForm(goal)}><Pencil />{goal.manual ? '记录进度 / 编辑' : '编辑目标'}</button>
-              {index > 0 && <button onClick={() => commit({ tasks, goals: [goal, ...goals.filter(g => g !== goal)] }, '已置顶目标')}><Pin />置顶到看板</button>}
+              {index > 0 && <button onClick={() => commit({ ...data, goals: [goal, ...goals.filter(g => g !== goal)] }, '已置顶目标')}><Pin />置顶到看板</button>}
             </div>
             {goal.manual && <div className="quick-progress">
               <span>累计 {stats.value} {stats.unit}</span>
@@ -160,25 +196,28 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
               </button>
             </div>}
             <div className="linked">
-              {stats.linked.map(t => <div key={t.id}>
+              {stackPool(stats.linked).map(({ task: t, copies }) => <div key={t.id}>
                 {t.date && <button className="tick" aria-pressed={t.done} aria-label={(t.done ? '取消完成 ' : '完成 ') + t.title} onClick={() => toggle(t)}><Check /></button>}
                 <button className="linked-title" onClick={() => editTask(t)}>{t.title}</button>
-                <small>{t.date || '任务池'}</small>
+                <small>{t.date || (t.repeat ? '待排 ' + copies.length + ' 次' : '任务池')}</small>
               </div>)}
               {!stats.linked.length && <p className="empty">当前周期还没有关联任务</p>}
             </div>
             <div className="goal-actions">
               <button onClick={() => setLink(goal)}><Link2 />关联已有任务</button>
+              <button onClick={() => repeat(goal.id)}><Repeat2 />重复任务</button>
               <button onClick={() => addTask(goal.id)}><Plus />新建任务</button>
             </div>
           </div>}
         </section>
       })}
       {!goals.length && <div className="no-goals"><Target /><h3>给日常任务一个方向</h3><p>例如，设定每周运动 3 次，完成关联的任务就能看到进度。</p></div>}
+      {drag?.target && !drag.target.before && <div className="insert-end" />}
     </div>
+    {drag && <div className="ghost health" style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
     {form && <GoalForm initial={form === 'new' ? undefined : form} save={save} close={() => setForm(undefined)}
       remove={form === 'new' ? undefined : () => remove(form)} />}
-    {link && <LinkTasks goal={link} tasks={tasks} close={() => setLink(undefined)}
-      apply={next => { commit({ tasks: next, goals }, '已更新关联任务'); setLink(undefined) }} />}
+    {link && <LinkTasks cursor={cursor} goal={link} tasks={tasks} close={() => setLink(undefined)}
+      apply={next => { commit({ ...data, tasks: next }, '已更新关联任务'); setLink(undefined) }} />}
   </Dialog>
 }

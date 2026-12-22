@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import type { Task } from './planner'
 
 type Target = { zone: string; date: string; before?: string }
-type Drag = { task: Task; x: number; y: number; target?: Target }
+type Drag<T> = { task: T; x: number; y: number; target?: Target }
 
 function locate(x: number, y: number, id: string): Target | undefined {
   const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-zone]')
   if (!zone) return
-  const cards = [...zone.querySelectorAll<HTMLElement>('[data-task]')]
+  const cards = [...zone.querySelectorAll<HTMLElement>('[data-task], [data-sort-id]')]
   const before = cards.find(card => {
     const box = card.getBoundingClientRect()
-    return card.dataset.task !== id && y < box.top + box.height / 2
+    return (card.dataset.task ?? card.dataset.sortId) !== id && y < box.top + box.height / 2
   })
-  return { zone: zone.dataset.zone!, date: zone.dataset.date!, before: before?.dataset.task }
+  return { zone: zone.dataset.zone!, date: zone.dataset.date!, before: before?.dataset.task ?? before?.dataset.sortId }
 }
 
 function scrollEdge(x: number, y: number) {
@@ -26,12 +25,12 @@ function scrollEdge(x: number, y: number) {
   if (dx || dy) return { el, dx, dy }
 }
 
-export function useDrag(onMove: (task: Task, date: string, before: string | undefined, zone: string) => void) {
-  const [drag, setDrag] = useState<Drag>()
+export function useDrag<T extends { id: string }>(onMove: (task: T, date: string, before: string | undefined, zone: string) => void) {
+  const [drag, setDrag] = useState<Drag<T>>()
   const cancel = useRef<(() => void) | null>(null)
   useEffect(() => () => cancel.current?.(), [])
 
-  function start(event: PointerEvent<HTMLElement>, task: Task) {
+  function start(event: PointerEvent<HTMLElement>, task: T) {
     if (event.button !== 0 || !event.isPrimary || cancel.current) return
     // Leave the title area available for scrolling long lists on touchscreens.
     if (event.pointerType === 'touch' && (event.target as Element).closest('.pool .card-title, .day .card-title, .detail .card-title')) return
@@ -42,7 +41,7 @@ export function useDrag(onMove: (task: Task, date: string, before: string | unde
     let x = clientX
     let y = clientY
 
-    let last: Drag | undefined
+    let last: Drag<T> | undefined
     let edge: ReturnType<typeof scrollEdge>
     let entered = 0
     function follow() {
