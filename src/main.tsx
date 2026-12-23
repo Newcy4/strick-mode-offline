@@ -75,7 +75,7 @@ function App() {
   const byId = new Map(tasks.map(t => [t.id, t]))
   const nextById = successors(tasks)
   const active = activeTasks(tasks, nextById)
-  const stops = (t: Task) => [...priorCards(t, byId).map(p => p.date), t.date]
+  const stops = (t: Task) => [...priorCards(t, byId), t]
   const isInPeriod = (date: string) => weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
   const period = (isInPeriod(today) ? '本' : '该') + (weekly ? '周' : '月')
   const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
@@ -496,7 +496,7 @@ function App() {
     }} />}
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
-    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(editing)}
+    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
       saveCategories={next => commit(next, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => remove(editing)} />}

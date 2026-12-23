@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
 import { AnchoredDialog } from './Dialog'
+import type { CategoryOption } from './categories'
 import { addDays, weekday, weekdays, type Task } from './planner'
 
 const shortDate = (date: string) => date.slice(5).replace('-', '/')
@@ -63,27 +64,74 @@ export function LockedCard({ task, next, mode, tone }: {
   </article>
 }
 
-export function DeferralBadge({ stops }: { stops: string[] }) {
-  const label = '推迟记录 · ' + stops.map(stopLabel).join(' → ')
+export function DeferralBadge({ stops }: { stops: Task[] }) {
+  const label = '推迟记录 · ' + stops.map(t => stopLabel(t.date)).join(' → ')
   return <span className="deferred-badge" title={label} aria-label={label}>
-    <History /><span>推迟自 {shortDate(stops[0])}</span>
+    <History /><span>推迟自 {shortDate(stops[0].date)}</span>
   </span>
 }
 
-export function DeferralHistory({ stops }: { stops: string[] }) {
+export function DeferralHistory({ stops, categories }: { stops: Task[]; categories: CategoryOption[] }) {
   const [expanded, setExpanded] = useState(false)
+  const [preview, setPreview] = useState<DeferTarget>()
+  const panel = useRef<HTMLDivElement>(null)
+  const category = categories.find(c => c.id === preview?.task.category)
   const long = stops.length > 4
   const shown = long && !expanded ? [stops[0], null, ...stops.slice(-2)] : stops
+
+  useLayoutEffect(() => {
+    if (!preview) return
+    const box = panel.current!
+    const anchor = preview.anchor.getBoundingClientRect()
+    // The history list and the editor both scroll. Use the top layer to avoid clipping.
+    box.showPopover()
+    const { width, height } = box.getBoundingClientRect()
+    const center = anchor.left + anchor.width / 2
+    const left = Math.max(8, Math.min(center - width / 2, innerWidth - width - 8))
+    const below = anchor.top < height + 18 && innerHeight - anchor.bottom > anchor.top
+    box.classList.toggle('below', below)
+    box.style.left = left + 'px'
+    box.style.top = (below ? anchor.bottom + 10 : anchor.top - height - 10) + 'px'
+    box.style.setProperty('--arrow-x', center - left + 'px')
+
+    const dismiss = () => setPreview(undefined)
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      dismiss()
+    }
+    window.addEventListener('keydown', escape, true)
+    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      window.removeEventListener('keydown', escape, true)
+      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+      box.hidePopover()
+    }
+  }, [preview])
+
   return <section className="deferral-history" aria-label="推迟记录">
     <strong><History />推迟记录</strong>
     <ol>
-      {shown.map((day, i) => <li key={i}>
+      {shown.map((task, i) => <li key={task?.id ?? 'expand'}>
         {i > 0 && <ArrowRight aria-hidden="true" />}
-        {day === null
+        {task === null
           ? <button type="button" onClick={() => setExpanded(true)} aria-label="展开全部推迟记录">+{stops.length - 3}</button>
-          : <span title={day || '任务池'}>{stopLabel(day)}</span>}
+          : <button type="button" className="history-stop" aria-label={task.date || '任务池'}
+              aria-describedby={preview?.task.id === task.id ? 'history-preview' : undefined}
+              onPointerEnter={e => { if (e.pointerType === 'mouse') setPreview({ task, anchor: e.currentTarget }) }}
+              onPointerLeave={() => setPreview(undefined)}
+              onFocus={e => { if (e.currentTarget.matches(':focus-visible')) setPreview({ task, anchor: e.currentTarget }) }}
+              onBlur={() => setPreview(undefined)}
+              onClick={e => setPreview({ task, anchor: e.currentTarget })}>{stopLabel(task.date)}</button>}
       </li>)}
     </ol>
     {long && expanded && <button type="button" onClick={() => setExpanded(false)} aria-label="收起推迟记录"><ChevronUp /></button>}
+    {preview && <div ref={panel} id="history-preview" role="tooltip" popover="manual">
+      <b>{preview.task.title}</b>
+      {category && <span className={category.tone}><i />{category.label}</span>}
+    </div>}
   </section>
 }

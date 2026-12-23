@@ -20,7 +20,7 @@ type EditorProps = {
   saveRule: (rule: WeeklyRule, previous?: WeeklyRule) => void
   newGoal: (goal: Goal) => void
   initial: Task
-  stops: string[]
+  stops: Task[]
   today: string
   close: () => void
   save: (task: Task) => void
@@ -68,7 +68,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         template: { title, category, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
-      {task.previousId && !repeating && <DeferralHistory stops={stops} />}
+      {task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />}
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
       <div className="field">

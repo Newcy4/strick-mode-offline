@@ -70,10 +70,33 @@
   padding: 0; margin: 0; max-height: 96px; overflow: auto;
 }
 .deferral-history li svg { color: var(--outline); }
-.deferral-history li:last-child span,.deferral-history button {
+.deferral-history button {
   background: var(--banner); color: var(--accent); border-radius: 5px; font-weight: 600; padding: 3px 6px;
 }
+.deferral-history li:not(:last-child) .history-stop {
+  padding-inline: 3px; background: transparent; color: inherit; font-weight: 400;
+}
+.deferral-history li:not(:last-child) .history-stop:hover,
 .deferral-history button:hover { background: var(--track); }
+.history-stop:focus-visible { outline-offset: -2px; }
+#history-preview {
+  position: fixed; inset: auto; margin: 0; overflow: visible; pointer-events: none;
+  width: max-content; min-width: 126px; max-width: min(240px, 100vw - 16px);
+  padding: 10px 13px; border-radius: 10px; border: 1px solid var(--line);
+  color: #242b29; background: white; box-shadow: 0 4px 18px #18241e1c, 0 1px 3px #18241e0a;
+}
+#history-preview::after {
+  content: ''; position: absolute; left: var(--arrow-x); bottom: -5px;
+  width: 8px; height: 8px; background: white; border: solid var(--line); border-width: 0 1px 1px 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+#history-preview.below::after { top: -5px; bottom: auto; transform: translateX(-50%) rotate(225deg); }
+#history-preview b { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+#history-preview span { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--color); font-size: 12px; }
+#history-preview i { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+@media (prefers-reduced-motion: no-preference) {
+  #history-preview:popover-open { animation: note-in .12s ease-out; }
+}
 
 /* History keeps a place in the queue but offers no controls or drag handle. */
 .card.locked-card {
