@@ -26,7 +26,11 @@
 .duration span { white-space: nowrap; }
 .pool .tag { max-width: 106px; }
 @media (pointer: coarse) {
-  .day .tag:has(.time-button):before { display: none; }
+  .card.day:has(.time-button) { column-gap: 3px; }
+  @container (max-width: 107px) {
+    .tag:has(.time-button)>svg { display: none; }
+    .day .tag:has(.time-button) { gap: 2px; margin-left: -4px; }
+  }
   .time-button { height: 29px; margin-block: -6px; }
 }
 

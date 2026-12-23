@@ -3,6 +3,9 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 type Target = { zone: string; date: string; before?: string }
 type Drag<T> = { task: T; x: number; y: number; target?: Target }
 
+const taskHoldMs = 500
+const touchSlop = 8
+
 function locate(x: number, y: number, id: string, group?: string): Target | undefined {
   const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-zone]')
   if (!zone) return
@@ -51,11 +54,14 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
 
   function start(event: PointerEvent<HTMLElement>, task: T) {
     if (event.button !== 0 || !event.isPrimary || cancel.current) return
-    // Leave the title area available for scrolling long lists on touchscreens.
-    if (event.pointerType === 'touch' && (event.target as Element).closest('.pool .card-title, .day .card-title, .detail .card-title')) return
     const card = event.currentTarget
+    const touchTask = event.pointerType === 'touch' && card.hasAttribute('data-task')
+    // Titles remain a scroll-only surface, except on compact month cards.
+    if (touchTask && !card.classList.contains('month') && (event.target as Element).closest('.card-title')) return
     const { clientX, clientY, pointerId } = event
     let active = false
+    let moved = false
+    let hold: number | undefined
     let frame = 0
     let x = clientX
     let y = clientY
@@ -66,34 +72,49 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
     function follow() {
       // Wait for a deliberate hover so crossing the edge from the pool
       // doesn't slide a different day underneath the pointer.
-      const next = scrollEdge(x, y)
+      const next = moved ? scrollEdge(x, y) : undefined
       if (next?.el !== edge?.el || next?.dx !== edge?.dx || next?.dy !== edge?.dy) {
         entered = performance.now()
       }
       edge = next
       if (edge && performance.now() - entered > 220) edge.el.scrollBy(edge.dx, edge.dy)
-      const target = locate(x, y, task.id, card.dataset.group)
+      const target = moved ? locate(x, y, task.id, card.dataset.group) : undefined
       if (last?.x !== x || last.y !== y || last.target?.zone !== target?.zone || last.target?.before !== target?.before) {
         last = { task, x, y, target }
         setDrag(last)
       }
       frame = requestAnimationFrame(follow)
     }
+    function activate() {
+      active = true
+      card.setPointerCapture(pointerId)
+      document.body.classList.add('dragging')
+      follow()
+    }
+    // Keep native panning until the hold succeeds. Changing touch-action
+    // mid-gesture would be too late to keep the browser from cancelling it.
+    function preventPan(e: TouchEvent) {
+      if (active && e.cancelable) e.preventDefault()
+    }
     function move(e: globalThis.PointerEvent) {
       if (e.pointerId !== pointerId) return
       x = e.clientX
       y = e.clientY
-      if (!active && Math.hypot(x - clientX, y - clientY) >= 5) {
-        active = true
-        card.setPointerCapture(pointerId)
-        document.body.classList.add('dragging')
-        follow()
+      if (moved || Math.hypot(x - clientX, y - clientY) < (touchTask ? touchSlop : 5)) return
+      moved = true
+      if (!active && touchTask) {
+        cleanup()
+        blockReleaseClick()
+      } else if (!active) {
+        activate()
       }
     }
     function escape(e: KeyboardEvent) {
       if (e.key === 'Escape') cleanup()
     }
     function cleanup() {
+      window.clearTimeout(hold)
+      card.removeEventListener('touchmove', preventPan)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', drop)
       window.removeEventListener('pointercancel', cleanup)
@@ -108,11 +129,15 @@ export function useDrag<T extends { id: string }>(onMove: (task: T, date: string
     }
     function drop(e: globalThis.PointerEvent) {
       if (pointerId !== e.pointerId) return
-      const target = active && locate(e.clientX, e.clientY, task.id, card.dataset.group)
+      const target = active && moved && locate(e.clientX, e.clientY, task.id, card.dataset.group)
       cleanup()
       if (target) onMove(task, target.date, target.before, target.zone)
     }
     cancel.current = cleanup
+    if (touchTask) {
+      card.addEventListener('touchmove', preventPan, { passive: false })
+      hold = window.setTimeout(activate, taskHoldMs)
+    }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', drop)
     window.addEventListener('pointercancel', cleanup)
