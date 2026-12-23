@@ -174,7 +174,7 @@ function TaskBreakdown({ item, categories, close, openDay, mode }: {
 
 export function Statistics({ data, cursor, view, today, close, openDay }: Props) {
   const [date, setDate] = useState(cursor)
-  const [weekly, setWeekly] = useState(view === 'week')
+  const [weekly, setWeekly] = useState(view !== 'month')
   const [selected, select] = useState('')
   const [completedOnly, setCompletedOnly] = useState(true)
   const [byTime, setByTime] = useState(true)

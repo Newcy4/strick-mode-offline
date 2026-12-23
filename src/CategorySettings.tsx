@@ -55,7 +55,7 @@ function CategorySort({ categories, reorder }: {
     ids.splice(index, 0, item.id);
     reorder(ids);
   }
-  const { drag, start } = useDrag<CategoryOption>((item, _date, before) => {
+  const { drag, start } = useDrag<CategoryOption>((item, { before }) => {
     const rest = categories.filter((c) => c.id !== item.id);
     move(item, before ? rest.findIndex((c) => c.id === before) : rest.length);
   });

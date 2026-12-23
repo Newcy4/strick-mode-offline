@@ -17,7 +17,7 @@ export type Task = {
   repeat?: { id: string; week: string; slot: number; adjusted?: boolean }
   demo?: boolean
 }
-export type View = 'week' | 'month'
+export type View = 'day' | 'week' | 'month'
 export const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 
 const pad = (value: number) => String(value).padStart(2, '0')

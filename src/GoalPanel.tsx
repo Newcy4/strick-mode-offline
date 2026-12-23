@@ -136,7 +136,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
     ordered.splice(index, 0, goal)
     commit({ ...data, goals: ordered }, '已调整目标顺序')
   }
-  const { drag, start } = useDrag<Goal>((goal, _date, before) => {
+  const { drag, start } = useDrag<Goal>((goal, { before }) => {
     const rest = goals.filter(g => g.id !== goal.id)
     reorder(goal, before ? rest.findIndex(g => g.id === before) : rest.length)
   })

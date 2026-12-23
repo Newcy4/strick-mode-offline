@@ -115,7 +115,7 @@
 }
 .app[data-theme="ink"] .card.pool { border-color: transparent; }
 .app[data-theme="ink"] .card:hover { box-shadow: 0 2px 6px #17171112, inset 0 0 0 1px #cecec9; }
-.app[data-theme="ink"] :is(.card,.filter-options button,.stat-breakdown>button) {
+.app[data-theme="ink"] :is(.card,.daily article,.day-preview,.filter-options button,.stat-breakdown>button) {
   --color: #61615d;
   --dot: #a2a29e;
   --tint: #f5f5f3;

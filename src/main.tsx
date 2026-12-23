@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, ChevronLeft, ChevronRight,
+  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, ChartColumn, ChevronLeft, ChevronRight,
   Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
   PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Trash2, Undo2, X,
 } from 'lucide-react'
@@ -25,6 +25,8 @@ import { RepeatManager, type RepeatDraft } from './RepeatTasks'
 import { occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { RecycleBin } from './RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from './trash'
+import { DayView } from './DayView'
+import { planAt } from './timeline'
 import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
@@ -67,7 +69,8 @@ function App() {
   const board = useRef<HTMLDivElement>(null)
   const week = weekOf(cursor)
   const weekly = view === 'week'
-  const dates = weekly ? week : monthOf(cursor)
+  const daily = view === 'day'
+  const dates = view === 'month' ? monthOf(cursor) : week
   const todayColumn = weekly ? week.indexOf(today) : -1
   const data = project(stored, dates)
   const { tasks, goals } = data
@@ -75,8 +78,8 @@ function App() {
   const nextById = successors(tasks)
   const active = activeTasks(tasks, nextById)
   const stops = (t: Task) => [...priorCards(t, byId), t]
-  const isInPeriod = (date: string) => weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
-  const period = (isInPeriod(today) ? '本' : '该') + (weekly ? '周' : '月')
+  const isInPeriod = (date: string) => daily ? date === cursor : weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
+  const period = week.includes(today) ? '本周' : '该周'
   const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
     (!hideDone || !t.done || finishing.some(item => item.id === t.id)))
   const pool = stackPool(scopedPool(active, cursor))
@@ -170,8 +173,11 @@ function App() {
       notify('已撤销', false)
     }
   }
+  function newTask(date: string, goalId?: string): Task {
+    return { id: '', date, goalId, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category }
+  }
   function add(date: string, goalId?: string) {
-    setEditing({ id: '', date, goalId, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category })
+    setEditing(newTask(date, goalId))
   }
   function openRule(draft: RepeatDraft) {
     const goal = goals.find(g => g.id === draft.goalId)
@@ -304,7 +310,7 @@ function App() {
   }
   function animateCompletion(task: Task) {
     const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const leavesPreview = !weekly && order.pendingFirst && visible.filter(t => t.date === task.date && !t.done).length > 3
+    const leavesPreview = view === 'month' && order.pendingFirst && visible.filter(t => t.date === task.date && !t.done).length > 3
     if (animate && order.pendingFirst && (detail || !hideDone)) captureMotion(task, !!detail)
     // Persist immediately, but keep each disappearing card mounted for its check.
     if (animate && !task.done && (hideDone || leavesPreview)) {
@@ -312,9 +318,24 @@ function App() {
       setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
     }
   }
-  const { drag, start } = useDrag<Task>((task, date, before, zoneName) => {
+  const { drag, start } = useDrag<Task>((task, { date, before, zone: zoneName, minute }, gesture) => {
     if (!canSchedule(task, date, today)) {
       notify('已推迟的任务不能移到今天之前', false)
+      return
+    }
+    if (minute !== undefined || zoneName === 'untimed') {
+      const plan = minute === undefined ? { plannedStart: undefined, minutes: task.minutes } : planAt(task, minute, gesture)
+      if (gesture?.kind === 'create') {
+        setEditing({ ...task, ...plan })
+        return
+      }
+      if (date === task.date && task.plannedStart === plan.plannedStart && task.minutes === plan.minutes) return
+      const edited = { ...task, ...plan, demo: false }
+      const next = move(tasks, task.id, date, today, { edited })
+      commit({ ...data, tasks: next }, plan.plannedStart ? '预计 ' + plan.plannedStart + ' 开始' : '已设为待定时间')
+      if (category !== 'all' && task.category !== category) setCategory('all')
+      if (task.done) setHideDone(false)
+      setDrawer(false)
       return
     }
     if (zoneName.startsWith('goal:')) {
@@ -360,7 +381,8 @@ function App() {
 
   const blocked = drag?.target && !canSchedule(drag.task, drag.target.date, today)
   const target = blocked ? undefined : drag?.target
-  const ghost = drag && <div className={'ghost ' + categoryFor(drag.task.category).tone}
+  const showGhost = target?.minute === undefined && (!drag?.gesture || drag.gesture.kind === 'move')
+  const ghost = drag && showGhost && <div className={'ghost ' + categoryFor(drag.task.category).tone}
     style={{ left: drag.x, top: drag.y }}>
     {drag.task.title}
     {blocked && <small>不能移到今天之前</small>}
@@ -435,7 +457,7 @@ function App() {
     </section>
   }
 
-  const shift = (step: number) => navigate(weekly ? addDays(cursor, step * 7) : monthStart(cursor, step))
+  const shift = (step: number) => navigate(view === 'month' ? monthStart(cursor, step) : addDays(cursor, step * (daily ? 1 : 7)))
   return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
     <aside>
@@ -476,15 +498,19 @@ function App() {
       <header className="toolbar">
         <button className="icon mobile" {...zone('pool-shortcut', '')} aria-label="打开任务池" onClick={() => setDrawer(true)}>{drag ? <Inbox /> : <Menu />}</button>
         {collapsed && <button className="icon desktop" aria-label="展开侧边栏" onClick={() => setCollapsed(false)}><PanelLeftOpen /></button>}
-        <h1>{monthTitle(cursor)}</h1>
+        <h1>{daily ? <>
+          <span className="day-year">{cursor.slice(0, 4)}年</span>{monthNumber(cursor)}月{dayNumber(cursor)}日
+          <small>周{weekdays[weekday(cursor)]}</small>
+        </> : monthTitle(cursor)}</h1>
         <div className="arrows">
-          <button className="icon" aria-label={weekly ? '上一周' : '上个月'} onClick={() => shift(-1)}><ChevronLeft /></button>
-          <button className="icon" aria-label={weekly ? '下一周' : '下个月'} onClick={() => shift(1)}><ChevronRight /></button>
+          <button className="icon" aria-label={daily ? '前一天' : weekly ? '上一周' : '上个月'} onClick={() => shift(-1)}><ChevronLeft /></button>
+          <button className="icon" aria-label={daily ? '后一天' : weekly ? '下一周' : '下个月'} onClick={() => shift(1)}><ChevronRight /></button>
         </div>
         <button className="today-button" title="回到今天 (T)" onClick={() => navigate(today)}>今天</button>
         <div className="view-switch">
-          <button aria-pressed={weekly} onClick={() => setView('week')}><Columns3 />周视图</button>
-          <button aria-pressed={!weekly} onClick={() => setView('month')}><CalendarDays />月视图</button>
+          <button aria-label="日视图" aria-pressed={daily} onClick={() => setView('day')}><CalendarRange /><span>日<span>视图</span></span></button>
+          <button aria-label="周视图" aria-pressed={weekly} onClick={() => setView('week')}><Columns3 /><span>周<span>视图</span></span></button>
+          <button aria-label="月视图" aria-pressed={view === 'month'} onClick={() => setView('month')}><CalendarDays /><span>月<span>视图</span></span></button>
         </div>
         <button className="primary" title="新建任务 (N)" onClick={() => add(cursor)}><Plus /><span>新建任务</span></button>
       </header>
@@ -505,12 +531,15 @@ function App() {
           {hideDone ? <EyeOff /> : <Eye />}<span>{hideDone ? '显示已完成' : '隐藏已完成'}</span>
         </button>
       </nav>
-      <div className="board-scroll" data-scroll ref={board}>
-        <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
-          {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
-          {dates.map(day)}
-        </div>
-      </div>
+      {daily ? <DayView date={cursor} today={today} tasks={forDay(visible, cursor)} draft={newTask(cursor)}
+        {...{ nextById, categoryFor, toggle, start, drag }} edit={setEditing} record={recordTime} defer={setDeferring}
+        overUntimed={target?.zone === 'untimed'} blocked={!!blocked} /> :
+        <div className="board-scroll" data-scroll ref={board}>
+          <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
+            {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
+            {dates.map(day)}
+          </div>
+        </div>}
     </main>
     {statistics && <Statistics data={stored} cursor={cursor} today={today} view={view} close={() => setStatistics(false)}
       openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
@@ -521,6 +550,7 @@ function App() {
         <button className="add-here" onClick={() => add(detail)}><Plus />添加任务</button>
         {ghost}
       </div>
+      {!daily && <button className="goto" onClick={() => { setCursor(detail); setView('day'); setDetail('') }}>在日视图打开 <ArrowUpRight /></button>}
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
@@ -555,6 +585,7 @@ function App() {
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
+        <p>日视图里，把任务拖到时间轴安排开始时间，拉伸底边调整用时。点空白处或拖出一段时间可新建任务。触屏先长按半秒。</p>
         <p>推迟后可在今天、未来日期和任务池之间调整。只有再次过期且未完成，改期时才会新增推迟记录。删除最新安排可恢复上一步。</p>
         <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">长按卡片分类或任务池的六点手柄约半秒，看到卡片浮起后再拖动。拖到左上角可放回任务池。直接滑动卡片可以滚动看板。</p>

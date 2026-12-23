@@ -1,0 +1,165 @@
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Plus } from 'lucide-react'
+import type { CategoryOption } from './categories'
+import { DeferButton, type DeferTarget } from './Deferral'
+import type { useDrag } from './drag'
+import { duration, isOverdue, type Task } from './planner'
+import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
+import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step } from './timeline'
+
+type DayProps = ReturnType<typeof useDrag<Task>> & {
+  date: string
+  today: string
+  tasks: Task[]
+  draft: Task
+  nextById: Map<string, Task>
+  categoryFor: (category: Task['category']) => CategoryOption
+  edit: (task: Task) => void
+  toggle: (task: Task) => void
+  record: (target: TimeTarget) => void
+  defer: (target: DeferTarget) => void
+  overUntimed: boolean
+  blocked: boolean
+}
+
+const hours = Array.from({ length: dayMinutes / 60 + 1 }, (_, i) => i * 60)
+const position = (minute: number) => minute / dayMinutes * 100 + '%'
+function nowMinute() {
+  const now = new Date()
+  return now.getHours() * 60 + now.getMinutes()
+}
+
+function blockStyle(start: number, minutes: number) {
+  const height = Math.min(Math.max(step, minutes), dayMinutes - start)
+  return { top: position(start), height: position(height) }
+}
+
+export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit, toggle, record, defer,
+  start, drag, overUntimed, blocked }: DayProps) {
+  const scroll = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const [now, setNow] = useState(nowMinute)
+  const [hover, setHover] = useState<number>()
+  const current = date === today
+  const waiting = tasks.filter(t => !t.plannedStart || nextById.has(t.id))
+  const events = layout(tasks.filter(t => !nextById.has(t.id)))
+  const total = events.reduce((sum, e) => sum + e.task.minutes, 0)
+  const preview = drag && !blocked && drag.target?.minute !== undefined
+    ? planAt(drag.task, drag.target.minute, drag.gesture) : undefined
+  const from = preview && minutesOf(preview.plannedStart)
+  let guide = drag ? undefined : hover
+  if (preview && from !== undefined) {
+    guide = drag?.gesture?.kind === 'resize' ? Math.min(dayMinutes, from + preview.minutes) : from
+  }
+  const showNow = current && (guide === undefined || Math.abs(now - guide) >= step)
+
+  function reveal(minute: number, center = false) {
+    const el = scroll.current!
+    el.scrollTop = minute / dayMinutes * grid.current!.clientHeight - (center ? el.clientHeight / 2 : 0)
+  }
+  useLayoutEffect(() => {
+    // Only position the viewport on entry. Dropping or filtering must not jump it.
+    const first = events[0]?.start
+    if (first !== undefined) reveal(first - 45)
+    else if (current && now >= 420) reveal(now, true)
+    else reveal(420)
+    setHover(undefined)
+  }, [date])
+  useEffect(() => {
+    const timer = setInterval(() => setNow(nowMinute()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+
+  function begin(e: PointerEvent<HTMLElement>, task: Task, kind: Gesture['kind']) {
+    e.stopPropagation()
+    setHover(undefined)
+    start(e, task, { kind, origin: minuteAt(grid.current!, e.clientY) })
+  }
+  function actions(task: Task) {
+    return <>
+      {task.previousId && <History className="day-history" aria-label="已推迟" />}
+      {isOverdue(task, today) && <DeferButton task={task} open={defer} />}
+      {task.done && !task.actual && <TimeButton task={task} record={record} />}
+      <TaskTick task={task} toggle={toggle} record={record} />
+    </>
+  }
+  function appearance(task: Task) {
+    const { tone, label } = categoryFor(task.category)
+    return {
+      'data-task': task.id,
+      className: [tone, task.done && 'done', drag?.task.id === task.id && 'source'].filter(Boolean).join(' '),
+      title: [task.title + ' · ' + label, timeDescription(task), task.notes].filter(Boolean).join('\n'),
+      onClick: (e: MouseEvent) => { e.stopPropagation(); edit(task) },
+    }
+  }
+
+  return <section className="daily" aria-label="日视图">
+    <div className="day-rack" data-zone="untimed" data-date={date} data-over={overUntimed || undefined}>
+      <strong><Clock3 />待定时间</strong>
+      <div className="day-chips" data-scroll>
+        {waiting.map(task => {
+          const next = nextById.get(task.id)
+          if (next) return <span className="day-locked" key={task.id}>
+            <LockKeyhole />{task.title} · 已推迟至 {next.date || '任务池'}
+          </span>
+          return <article key={task.id} {...appearance(task)} onPointerDown={e => start(e, task)}>
+            <GripVertical />
+            <button className="day-name">{task.title}</button>
+            {!!task.minutes && <small>{task.minutes} 分</small>}
+            {actions(task)}
+          </article>
+        })}
+        {!waiting.length && <span>拖到这里取消预计开始时间</span>}
+      </div>
+      <button className="icon" aria-label="添加待定时间任务" onClick={() => edit(draft)}><Plus /></button>
+    </div>
+    <header className="day-heading">
+      {preview && from !== undefined ? <>
+        <strong>{range(from, preview.minutes)}</strong><span>{duration(preview.minutes)}</span>
+      </> : <>
+        <strong>已排 {events.length} 项</strong>{!!total && <span>预计 {duration(total)}</span>}
+        {!events.length && <span>拖入任务或点空白处新建</span>}
+        <small>拉伸任务底边调整时长 · 每格 {step} 分钟</small>
+        {current && <button onClick={() => reveal(now, true)}><Crosshair />现在</button>}
+      </>}
+    </header>
+    <div ref={scroll} className="day-scroll" data-scroll onScroll={() => setHover(undefined)}>
+      <div className="time-grid" data-preview={!!preview || undefined} ref={grid} data-zone="timeline" data-date={date}
+        onPointerDown={e => { if (e.target === e.currentTarget) begin(e, draft, 'create') }}
+        onPointerMove={e => {
+          if (!drag && e.pointerType === 'mouse') {
+            setHover(e.target === e.currentTarget ? slot(minuteAt(e.currentTarget, e.clientY)) : undefined)
+          }
+        }}
+        onPointerLeave={() => setHover(undefined)}
+        onClick={e => {
+          if (e.target !== e.currentTarget) return
+          setHover(undefined)
+          edit({ ...draft, ...planAt(draft, minuteAt(e.currentTarget, e.clientY)) })
+        }}>
+        {hours.map(minute => <div key={minute} className="day-hour" style={{ top: position(minute) }}>
+          {(!showNow || Math.abs(now - minute) >= step) && <time>{clock(minute)}</time>}
+        </div>)}
+        {events.map(({ task, start: minute, column, columns }) => <article key={task.id} {...appearance(task)}
+          style={{ ...blockStyle(minute, task.minutes), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
+          onPointerDown={e => begin(e, task, 'move')}>
+          <div className="day-event">
+            <button className="day-name">{task.title}</button>
+            <time>{range(minute, task.minutes)}</time>
+            <small>{categoryFor(task.category).label}</small>
+            {actions(task)}
+            <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
+              onPointerDown={e => begin(e, task, 'resize')} onClick={e => e.stopPropagation()} />
+          </div>
+        </article>)}
+        {showNow && <div className="day-now" style={{ top: position(now) }}><time>{clock(now)}</time></div>}
+        {preview && from !== undefined && drag && <div className={'day-preview ' + categoryFor(drag.task.category).tone}
+          style={blockStyle(from, preview.minutes)}>
+          <strong>{drag.task.title || '新建任务'}</strong>
+          <span>{range(from, preview.minutes)}</span>
+        </div>}
+        {guide !== undefined && <div className="day-guide" style={{ top: position(guide) }}><time>{clock(guide)}</time></div>}
+      </div>
+    </div>
+  </section>
+}
