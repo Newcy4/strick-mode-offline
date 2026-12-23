@@ -6,6 +6,7 @@ import { CategorySettings } from './CategorySettings'
 import { addDays, elapsed, weekday, weekOf, type Task } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
+import { DeferralHistory } from './Deferral'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
 import type { WeeklyRule } from './repeats'
@@ -65,6 +66,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         template: { title, category, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
+      {task.id && !repeating && <DeferralHistory task={initial} />}
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
       <div className="field">
@@ -139,7 +141,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       <footer>
         {task.id && !repeating && <>
           <button type="button" title="删除任务" className="icon danger" onClick={remove}><Trash2 /></button>
-          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined })}><Copy /></button>
+          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, deferredFrom: undefined })}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
         <button type="submit" className="primary" disabled={!canSave}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>

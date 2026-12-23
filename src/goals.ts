@@ -1,4 +1,4 @@
-import type { WeeklyRule } from './repeats'
+import { inRepeatWeek, type WeeklyRule } from './repeats'
 import { categoryOptions, tones, type CategoryConfig, type Tone } from './categories'
 import { dateKey, examples, weekOf, type Task } from './planner'
 
@@ -31,7 +31,7 @@ export function goalStats(goal: Goal, tasks: Task[], cursor: string) {
   const week = weekOf(cursor)
   const inPeriod = (date: string) => goal.cycle === 'total' ||
     (goal.cycle === 'week' ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7))
-  const linked = tasks.filter(t => t.goalId === goal.id && (t.date ? inPeriod(t.date) : !t.repeat || t.repeat.week === week[0]))
+  const linked = tasks.filter(t => t.goalId === goal.id && (t.date ? inPeriod(t.date) : inRepeatWeek(t, week[0])))
   const value = goal.manual?.value ?? linked.filter(t => t.date && t.done).length
   const percent = Math.min(100, value / goal.target * 100)
   const unit = goal.manual?.unit ?? '项'

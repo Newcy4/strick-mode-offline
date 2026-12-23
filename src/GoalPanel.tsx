@@ -6,7 +6,7 @@ import { cycleNames, goalStats, type Cycle, type Goal, type Planner } from './go
 import { weekOf, type Task } from './planner'
 import { useDrag } from './drag'
 import { TaskTick, type TimeTarget } from './TaskTime'
-import { occurrence, stackPool } from './repeats'
+import { inRepeatWeek, occurrence, stackPool } from './repeats'
 
 type GoalFormProps = {
   initial?: Goal
@@ -82,7 +82,7 @@ function LinkTasks({ cursor, goal, tasks, close, apply }: {
   goal: Goal; tasks: Task[]; close: () => void; apply: (tasks: Task[]) => void
 }) {
   const monday = weekOf(cursor)[0]
-  const inScope = (t: Task) => !t.repeat || t.repeat.week === monday
+  const inScope = (t: Task) => inRepeatWeek(t, monday)
   const available = tasks.filter(t => inScope(t) && (!t.goalId || t.goalId === goal.id))
   const [selected, setSelected] = useState(() => new Set(available.filter(t => t.goalId === goal.id).map(t => t.id)))
   const [query, setQuery] = useState('')
@@ -209,7 +209,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
               {stackPool(stats.linked).map(({ task: t, copies }) => <div key={t.id}>
                 {t.date && <TaskTick task={t} toggle={toggle} record={record} />}
                 <button className="linked-title" onClick={() => editTask(t)}>{t.title}</button>
-                <small>{t.date || (t.repeat ? '待排 ' + copies.length + ' 次' : '任务池')}</small>
+                <small>{t.date || (t.repeat && !t.deferredFrom ? '待排 ' + copies.length + ' 次' : '任务池')}</small>
               </div>)}
               {!stats.linked.length && <p className="empty">当前周期还没有关联任务</p>}
             </div>

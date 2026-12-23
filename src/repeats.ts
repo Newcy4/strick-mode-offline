@@ -81,16 +81,24 @@ export function deleteOnce(data: Planner, task: Task): Planner {
   }
 }
 
+// A deferred occurrence keeps its original ID, but can be picked up in a
+// later week without getting buried in that week's stack.
+export function inRepeatWeek(task: Task, monday: string) {
+  if (!task.repeat) return true
+  if (task.deferredFrom) return !task.date || weekOf(task.date)[0] === monday
+  return task.repeat.week === monday
+}
+
 export function scopedPool(tasks: Task[], cursor: string) {
   const monday = weekOf(cursor)[0]
-  return tasks.filter(t => !t.date && (!t.repeat || t.repeat.week === monday))
+  return tasks.filter(t => !t.date && inRepeatWeek(t, monday))
 }
 
 // Only group identical pending copies. An edited copy remains individually visible.
 export function stackPool(tasks: Task[]) {
   const stacks = new Map<string, { task: Task; copies: Task[] }>()
   for (const task of tasks) {
-    const key = task.repeat && !task.date && !task.done ? JSON.stringify([
+    const key = task.repeat && !task.deferredFrom && !task.date && !task.done ? JSON.stringify([
       task.repeat.id, task.repeat.week, task.title, task.goalId, task.category, task.notes, task.minutes, task.plannedStart,
     ]) : task.id
     const stack = stacks.get(key)

@@ -8,14 +8,15 @@ import {
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
-  addDays, dateKey, dayNumber, type ActualTime,
-  monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
+  addDays, dateKey, dayNumber, isOverdue, type ActualTime,
+  monthNumber, monthOf, monthStart, monthTitle, move, reschedule, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
 import { categoryOptions, type Category } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
 import { Dialog } from './Dialog'
+import { DeferButton, DeferPopover, DeferralBadge, type DeferTarget } from './Deferral'
 import { GoalPanel } from './GoalPanel'
 import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
@@ -29,6 +30,7 @@ import { useTaskMotion } from './useTaskMotion'
 import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from './TaskTime'
 import './styles.css'
 import './task-time.css'
+import './deferral.css'
 import './statistics.css'
 import './themes.css'
 
@@ -61,6 +63,7 @@ function App() {
   const [detail, setDetail] = useState('')
   const [editing, setEditing] = useState<Task>()
   const [recording, setRecording] = useState<TimeTarget>()
+  const [deferring, setDeferring] = useState<DeferTarget>()
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
   const board = useRef<HTMLDivElement>(null)
   const week = weekOf(cursor)
@@ -98,6 +101,7 @@ function App() {
       const data = readPlanner()
       if (data) {
         canPersist.current = true
+        setDeferring(undefined)
         setData(data)
         history.current = []
         setNotice(undefined)
@@ -192,12 +196,33 @@ function App() {
     }
   }
   function save(task: Task) {
-    const next = task.id ? tasks.map(t => t.id === task.id ? occurrence(t, task) : t) : [...tasks, { ...task, id: crypto.randomUUID() }]
+    const { date, ...fields } = task
+    const next = task.id ? tasks.map(t => {
+      if (t.id !== task.id) return t
+      return reschedule(occurrence(t, fields), date, today)
+    }) : [...tasks, { ...task, id: crypto.randomUUID() }]
     commit({ ...data, tasks: next }, !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
     if (task.date && !isInPeriod(task.date)) navigate(task.date)
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
     setEditing(undefined)
+  }
+  function defer(date: string) {
+    if (!deferring) return
+    const { task } = deferring
+    const before = date ? forDay(tasks, date)[0]?.id : pool[0]?.task.id
+    const next = move(tasks, task.id, date, today, before)
+    commit({ ...data, tasks: next }, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
+    setDeferring(undefined)
+    setDetail('')
+    if (date) {
+      if (category !== 'all' && task.category !== category) setCategory('all')
+      if (!isInPeriod(date) || (weekly && board.current && board.current.scrollWidth > board.current.clientWidth)) navigate(date)
+    } else {
+      setCollapsed(false)
+      if (window.matchMedia('(max-width: 1120px)').matches) setDrawer(true)
+      requestAnimationFrame(() => document.querySelector('.pool-list')?.scrollTo(0, 0))
+    }
   }
   function forDay(list: Task[], date: string, inDetail = false) {
     const items = list.filter(t => t.date === date)
@@ -245,9 +270,8 @@ function App() {
     // Reordering within the pool moves a whole stack. Scheduling draws one copy.
     const copies = !date && !task.date ? pool.find(stack => stack.task.id === task.id)?.copies : undefined
     const next = copies
-      ? copies.reduce((list, copy) => move(list, copy.id, '', before), tasks)
-      : move(tasks, task.id, date, before).map(t =>
-          t.id === task.id && task.repeat && task.date !== date ? occurrence(t, {}) : t)
+      ? copies.reduce((list, copy) => move(list, copy.id, '', today, before), tasks)
+      : move(tasks, task.id, date, today, before)
     if (task.date === date) {
       const ids = (list: Task[]) => forDay(list, date, true).map(t => t.id).join(',')
       if (ids(tasks) === ids(next)) return
@@ -260,7 +284,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || recording || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
+      if (editing || recording || deferring || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -287,6 +311,7 @@ function App() {
     const compact = mode === 'month'
     const inPool = mode === 'pool'
     const hasNote = !compact && !inPool && !!t.notes?.trim()
+    const deferButton = isOverdue(t, today) && <DeferButton task={t} open={setDeferring} />
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
       <article data-task={t.id} data-group={order.pendingFirst ? Number(t.done) : undefined}
@@ -297,10 +322,13 @@ function App() {
         {inPool && <GripVertical className="grip" />}
         <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
         {!compact && <div className="tag"><Icon /><span>{label}</span>
+          {deferButton}
           {t.done && !t.actual && <TimeButton task={t} record={recordTime} />}
         </div>}
+        {compact && deferButton}
         {!compact && <TaskDuration task={t} />}
-        {inPool && t.repeat && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
+        {inPool && t.repeat && !t.deferredFrom && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
+        {t.deferredFrom && <DeferralBadge task={t} />}
         {!compact && (goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
           {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
@@ -418,6 +446,7 @@ function App() {
     </Dialog>}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
       repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
+    {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)} save={defer} />}
     {recording && <TimePopover target={recording} close={() => setRecording(undefined)} save={actual => {
       changeCompletion(recording.task, true, actual)
       setRecording(undefined)
@@ -445,6 +474,7 @@ function App() {
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
+        <p>点击过期任务上的推迟按钮，选一个新日期或收回到任务池。打开任务可查看推迟记录。</p>
         <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>

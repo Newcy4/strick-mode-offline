@@ -30,11 +30,6 @@
   .time-button { height: 29px; margin-block: -6px; }
 }
 
-.time-popover {
-  position: fixed; inset: auto; margin: 0; width: 314px; border-radius: 15px;
-  border: 1px solid var(--line); box-shadow: 0 12px 42px #15241e22, 0 2px 8px #15241e12;
-}
-.time-popover::backdrop { background: transparent; backdrop-filter: none; }
 .time-popover form { padding: 16px; }
 .time-popover header { gap: 8px; margin-bottom: 16px; }
 .time-popover header>svg { color: var(--accent); width: 19px; height: 19px; }
@@ -57,7 +52,3 @@
 .editor-actual .time-fields input { height: 35px; font-size: 13px; font-weight: 400; }
 .editor-actual .time-result button { padding: 5px 7px; margin-block: -5px; color: var(--muted); }
 .editor-actual .time-result button:hover { color: #b14040; background: #fdf0ed; }
-@media (prefers-reduced-motion: no-preference) {
-  .time-popover[open] { animation: show-time .14s ease-out; }
-  @keyframes show-time { from { opacity: 0; transform: translateY(3px); } }
-}

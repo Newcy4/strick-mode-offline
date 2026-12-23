@@ -200,6 +200,15 @@ body.dragging,body.dragging * { cursor: grabbing !important; user-select: none; 
 .toast button { color: var(--banner); font-weight: 600; }
 dialog { color: inherit; width: min(460px,94vw); padding: 0; border: 0; border-radius: 20px; box-shadow: 0 18px 66px #10291e26; }
 dialog::backdrop { background: #17262055; backdrop-filter: blur(3px); }
+.anchored-dialog {
+  position: fixed; inset: auto; margin: 0; width: 314px; border-radius: 15px;
+  border: 1px solid var(--line); box-shadow: 0 12px 42px #15241e22, 0 2px 8px #15241e12;
+}
+.anchored-dialog::backdrop { background: transparent; backdrop-filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .anchored-dialog[open] { animation: show-popover .14s ease-out; }
+  @keyframes show-popover { from { opacity: 0; transform: translateY(3px); } }
+}
 .dialog-inner { padding: 24px; }
 .dialog-inner header { justify-content: space-between; margin-bottom: 20px; }
 .dialog-inner h2 { font-size: 19px; }

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Timer, X } from 'lucide-react'
+import { AnchoredDialog } from './Dialog'
 import { blockReleaseClick } from './drag'
 import { dateKey, duration, elapsed, taskMinutes, type ActualTime, type Task } from './planner'
 
@@ -108,7 +109,6 @@ export function TimePopover({ target, close, save }: {
   save: (actual: ActualTime) => void
 }) {
   const { task, anchor } = target
-  const ref = useRef<HTMLDialogElement>(null)
   const [actual, setActual] = useState(() => ({
     start: task.plannedStart ?? '',
     end: task.date === dateKey() ? new Date().toTimeString().slice(0, 5) : '',
@@ -116,40 +116,7 @@ export function TimePopover({ target, close, save }: {
   }))
   const minutes = elapsed(actual)
 
-  useLayoutEffect(() => {
-    const dialog = ref.current!
-    const viewport = window.visualViewport
-    function position() {
-      const rect = anchor.getBoundingClientRect()
-      const top = (viewport?.offsetTop ?? 0) + 8
-      const left = (viewport?.offsetLeft ?? 0) + 8
-      const bottom = top + (viewport?.height ?? innerHeight) - 16
-      const right = left + (viewport?.width ?? innerWidth) - 16
-      dialog.style.maxHeight = bottom - top + 'px'
-      dialog.style.maxWidth = right - left + 'px'
-      const { width, height } = dialog.getBoundingClientRect()
-      const x = rect.left + rect.width / 2 - width / 2
-      const below = rect.bottom + 12 + height <= bottom || bottom - rect.bottom >= rect.top - top
-      const y = below ? rect.bottom + 12 : rect.top - height - 12
-      dialog.style.left = Math.max(left, Math.min(x, right - width)) + 'px'
-      dialog.style.top = Math.max(top, Math.min(y, bottom - height)) + 'px'
-    }
-    dialog.showModal()
-    position()
-    window.addEventListener('resize', position)
-    viewport?.addEventListener('resize', position)
-    viewport?.addEventListener('scroll', position)
-    return () => {
-      window.removeEventListener('resize', position)
-      viewport?.removeEventListener('resize', position)
-      viewport?.removeEventListener('scroll', position)
-      dialog.close()
-    }
-  }, [anchor])
-
-  return <dialog ref={ref} className="time-popover" aria-label="记录实际时间"
-    onClick={e => { if (e.target === e.currentTarget) close() }}
-    onCancel={e => { e.stopPropagation(); close() }}>
+  return <AnchoredDialog anchor={anchor} className="time-popover" title="记录实际时间" close={close}>
     <form onSubmit={e => { e.preventDefault(); if (minutes) save(actual) }}>
       <header><Timer /><strong>{task.title}</strong>
         <button type="button" className="icon" aria-label="取消记录" onClick={close}><X /></button>
@@ -160,5 +127,5 @@ export function TimePopover({ target, close, save }: {
         <button className="primary" disabled={!minutes}><Check />{task.done ? '保存' : '保存并完成'}</button>
       </footer>
     </form>
-  </dialog>
+  </AnchoredDialog>
 }

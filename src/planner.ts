@@ -10,6 +10,7 @@ export type Task = {
   plannedStart?: string
   actual?: ActualTime
   date: string // An empty date means the task is in the unscheduled pool.
+  deferredFrom?: string[] // Prior stops, including '' for the pool. The current stop is always date.
   done: boolean
   notes: string
   goalId?: string
@@ -67,14 +68,30 @@ export function taskMinutes(task: Task) {
   return (task.done && task.actual && elapsed(task.actual)) || task.minutes
 }
 
+export function isOverdue(task: Task, today: string) {
+  return !task.done && !!task.date && task.date < today
+}
+
+// Start a trail only when postponing overdue work. Once started, keep it
+// continuous across manual changes and trips through the pool.
+export function reschedule(task: Task, date: string, today: string): Task {
+  if (task.date === date) return task
+  const next = { ...task, date }
+  if (task.deferredFrom || (isOverdue(task, today) && (!date || date > task.date))) {
+    next.deferredFrom = [...(task.deferredFrom ?? []), task.date]
+  }
+  if (task.repeat) next.repeat = { ...task.repeat, adjusted: true }
+  return next
+}
+
 // Array order is shared between views. Anchor by task ID so filtering never
 // changes which two visible cards the user is dropping between.
-export function move(tasks: Task[], id: string, date: string, before?: string) {
+export function move(tasks: Task[], id: string, date: string, today: string, before?: string) {
   const task = tasks.find(t => t.id === id)
   if (!task || before === id) return tasks
   const result = tasks.filter(t => t.id !== id)
   const index = result.findIndex(t => t.id === before && t.date === date)
-  result.splice(index < 0 ? result.length : index, 0, { ...task, date })
+  result.splice(index < 0 ? result.length : index, 0, reschedule(task, date, today))
   return result
 }
 
