@@ -156,6 +156,8 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
       rules: data.rules.map(r => r.template.goalId === goal.id
         ? { ...r, template: { ...r.template, goalId: undefined } } : r),
       tasks: tasks.map(t => t.goalId === goal.id ? { ...t, goalId: undefined } : t),
+      trash: data.trash?.map(item => item.task.goalId === goal.id
+        ? { ...item, task: { ...item.task, goalId: undefined } } : item),
     }, '目标已删除，任务已保留')
     setForm(undefined)
     setActive(next[0]?.id ?? '')

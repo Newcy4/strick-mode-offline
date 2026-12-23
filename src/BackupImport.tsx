@@ -69,10 +69,11 @@ export function BackupImport({ restore }: { restore: (data: Planner) => boolean 
           <span><b>{preview.data.goals.length}</b>目标</span>
           <span><b>{preview.data.rules.filter(rule => !rule.end).length}</b>重复规则</span>
           <span><b>{preview.data.customCategories?.length ?? 0}</b>自定义分类</span>
+          {!!preview.data.trash?.length && <span><b>{preview.data.trash.length}</b>回收站</span>}
         </div>
       </div>
       <p className="backup-warning"><strong>导入将覆盖当前浏览器中的看板数据，无法撤销。</strong>
-        任务、目标、重复规则和分类将全部替换。保留主题色和「优先显示未完成」设置。</p>
+        任务、回收站、目标、重复规则和分类将全部替换。保留主题色和「优先显示未完成」设置。</p>
       {error && <p className="backup-error" role="alert"><AlertCircle />{error}</p>}
       <footer>
         <button className="quiet" onClick={cancel}>取消</button>

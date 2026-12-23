@@ -19,7 +19,7 @@ export function applies(rule: WeeklyRule, monday: string) {
   return rule.start <= monday && (!rule.end || monday < rule.end)
 }
 
-function count(rule: WeeklyRule) {
+export function count(rule: WeeklyRule) {
   return 'days' in rule.schedule ? rule.schedule.days.length : rule.schedule.count
 }
 

@@ -1,7 +1,8 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
 import { addDays, elapsed, expandHistory, isTime, weekday, type Task } from './planner'
-import { applies, type WeeklyRule } from './repeats'
+import { applies, count, type WeeklyRule } from './repeats'
+import { pruneTrash } from './trash'
 
 function check(valid: unknown, message: string): asserts valid {
   if (!valid) throw new Error(message)
@@ -32,7 +33,7 @@ export function parseBackup(source: string): Planner {
   // The first export contained tasks only. The next one added goals.
   if (Array.isArray(raw) && raw.length) raw = { tasks: raw, goals: [] }
   check(object(raw), '无法识别备份，请选择 Strick Mode 导出的 JSON 文件。')
-  const fields = ['tasks', 'goals', 'rules', 'skipped', 'customCategories', 'categoryOrder']
+  const fields = ['tasks', 'goals', 'rules', 'skipped', 'customCategories', 'categoryOrder', 'trash']
   check(Object.keys(raw).every(key => fields.includes(key)), '文件包含无法识别的字段，请使用看板导出的备份。')
   const data = raw as Planner
   check(Array.isArray(data.tasks) && Array.isArray(data.goals), '备份需要包含任务和目标列表（tasks、goals）。')
@@ -111,11 +112,9 @@ export function parseBackup(source: string): Planner {
     }
   }
 
-  const ids = new Set<string>()
-  for (const [i, t] of data.tasks.entries()) {
-    const where = '第 ' + (i + 1) + ' 个任务'
+  function validateTask(t: Task, where: string, deleted = false) {
     template(t, where)
-    unique(ids, t.id, where)
+    check(text(t.id), where + '的 ID 无效。')
     check((t.date === '' || date(t.date)) && typeof t.done === 'boolean' && flag(t.demo), where + '的日期或完成状态无效。')
     const trail = 'deferredFrom' in t ? t.deferredFrom : undefined
     if (trail !== undefined) {
@@ -125,7 +124,14 @@ export function parseBackup(source: string): Planner {
     if (t.actual !== undefined) {
       check(t.done && object(t.actual) && elapsed(t.actual) > 0, where + '的实际时间无效，请检查完成状态和起止时间。')
     }
-    if (t.repeat !== undefined) validateOccurrence(t, series, where)
+    if (t.repeat !== undefined) validateOccurrence(t, deleted ? undefined : series, where)
+  }
+
+  const ids = new Set<string>()
+  for (const [i, t] of data.tasks.entries()) {
+    const where = '第 ' + (i + 1) + ' 个任务'
+    validateTask(t, where)
+    unique(ids, t.id, where)
   }
   // A skipped occurrence may outlive a stopped rule, but cannot also be a task.
   for (const id of data.skipped) {
@@ -133,14 +139,28 @@ export function parseBackup(source: string): Planner {
     const match = /^.+:(\d{4}-\d{2}-\d{2}):(\d+)$/.exec(id)
     check(match && monday(match[1]) && integer(Number(match[2]), 0, 98), '跳过记录中的重复任务编号无效。')
   }
-  return { ...data, tasks: expandHistory(data.tasks) }
+  check(data.trash === undefined || Array.isArray(data.trash), '回收站格式错误。')
+  const deletedIds = new Set<string>()
+  const now = Date.now()
+  for (const [i, item] of (data.trash ?? []).entries()) {
+    const where = '回收站第 ' + (i + 1) + ' 个任务'
+    check(object(item) && integer(item.index, 0, Number.MAX_SAFE_INTEGER) && integer(item.deletedAt, 0, now),
+      where + '的位置或删除时间无效。')
+    unique(deletedIds, item.id, where)
+    validateTask(item.task, where, true)
+    const { task, previousDate } = item
+    check(!('deferredFrom' in task) && (task.previousId === undefined ? previousDate === undefined :
+      text(task.previousId) && task.previousId !== task.id && previousDate !== undefined &&
+      (previousDate === '' || date(previousDate)) && previousDate !== task.date), where + '的推迟记录无效。')
+  }
+  return pruneTrash({ ...data, tasks: expandHistory(data.tasks) }, now)
 }
 
-function validateOccurrence(task: Task, series: Map<string, WeeklyRule[]>, where: string) {
+function validateOccurrence(task: Task, series: Map<string, WeeklyRule[]> | undefined, where: string) {
   const r = task.repeat!
-  check(object(r) && monday(r.week) && flag(r.adjusted) && integer(r.slot, 0, 98), where + '的重复信息无效。')
+  check(object(r) && text(r.id) && monday(r.week) && flag(r.adjusted) && integer(r.slot, 0, 98) &&
+    task.id === [r.id, r.week, r.slot].join(':'), where + '的重复信息无效。')
+  if (!series) return // A deleted occurrence can outlive its rule.
   const rule = series.get(r.id)?.find(rule => applies(rule, r.week))
-  check(rule && task.id === [r.id, r.week, r.slot].join(':') &&
-    r.slot < ('days' in rule.schedule ? rule.schedule.days.length : rule.schedule.count),
-    where + '与重复规则不匹配。')
+  check(rule && r.slot < count(rule), where + '与重复规则不匹配。')
 }

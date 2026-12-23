@@ -152,6 +152,7 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
   if (action === "delete" && current) {
     const used =
       data.tasks.some((t) => t.category === current.id) ||
+      data.trash?.some((item) => item.task.category === current.id) ||
       data.rules.some((r) => r.template.category === current.id);
     const target = options.find((c) => c.id === destination);
     function remove(category: CustomCategory) {
@@ -164,6 +165,9 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
           customCategories: custom.filter((c) => c.id !== category.id),
           tasks: data.tasks.map((t) =>
             t.category === category.id ? { ...t, category: next } : t,
+          ),
+          trash: data.trash?.map((item) =>
+            item.task.category === category.id ? { ...item, task: { ...item.task, category: next } } : item,
           ),
           rules: data.rules.map((r) =>
             r.template.category === category.id

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, ChevronLeft, ChevronRight,
   Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
-  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Undo2, X,
+  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Trash2, Undo2, X,
 } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
@@ -22,7 +22,9 @@ import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
 import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
-import { deleteOnce, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
+import { occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
+import { RecycleBin } from './RecycleBin'
+import { pruneTrash, recover, recycle } from './trash'
 import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
@@ -55,6 +57,7 @@ function App() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
+  const [binOpen, setBinOpen] = useState(false)
   const [statistics, setStatistics] = useState(false)
   const [detail, setDetail] = useState('')
   const [editing, setEditing] = useState<Task>()
@@ -90,6 +93,7 @@ function App() {
   }, [stored])
   useEffect(() => {
     const tick = setInterval(() => {
+      setData(current => pruneTrash(current))
       const next = dateKey()
       if (next !== today) {
         setCursor(current => current === today ? next : current)
@@ -138,10 +142,11 @@ function App() {
   useEffect(() => { if (weekly) navigate(cursor) }, [view])
   function commit(next: Planner, text: string) {
     history.current = [...history.current.slice(-39), stored]
-    setData(next)
+    setData(pruneTrash(next))
     notify(text)
   }
   function restore(next: Planner) {
+    next = pruneTrash(next)
     // Write the complete snapshot first. A failed write leaves the UI and history intact.
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
@@ -161,7 +166,7 @@ function App() {
   function undo() {
     const last = history.current.pop()
     if (last) {
-      setData(last)
+      setData(pruneTrash(last))
       notify('已撤销', false)
     }
   }
@@ -212,20 +217,37 @@ function App() {
   }
   function remove(task: Task) {
     const previous = task.previousId && byId.get(task.previousId)
-    const next = deleteOnce(data, task)
+    const next = recycle(data, task.id)
     closeEditor()
+    if (next === data) return
     if (!previous) {
-      commit(next, task.repeat ? '已删除本次任务' : '已删除任务')
+      commit(next, task.repeat ? '本次任务已移入回收站' : '任务已移入回收站')
       return
     }
     const date = previous.date
-    commit(next, date ? '已恢复 ' + monthNumber(date) + '月' + dayNumber(date) + '日的安排' : '已恢复到任务池')
+    commit(next, '已移入回收站，' + (date ? '已恢复 ' + monthNumber(date) + '月' + dayNumber(date) + '日的安排' : '已恢复到任务池'))
     setDetail('')
     setGoalPanel(undefined)
     if (category !== 'all' && previous.category !== category) setCategory('all')
     if (previous.done) setHideDone(false)
     if (date) setDrawer(false)
     showDestination(date)
+  }
+  function restoreDeleted(id: string) {
+    const result = recover(data, id)
+    setBinOpen(false)
+    if (!result) {
+      setData(current => pruneTrash(current))
+      notify('这项任务已过期或已恢复', false)
+      return
+    }
+    const { task, detached } = result
+    commit(result.data, detached ? '原安排已变更，已恢复为独立任务' : task.date ? '已恢复到原日期' : '已恢复到任务池')
+    if (task.done) setHideDone(false)
+    if (category !== 'all' && category !== task.category) setCategory('all')
+    if (task.date) setDrawer(false)
+    else if (task.repeat && !task.previousId && task.repeat.week !== week[0]) navigate(task.repeat.week)
+    showDestination(task.date)
   }
   function defer(date: string) {
     if (!deferring) return
@@ -311,7 +333,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (editing || recording || deferring || goalPanel || manager || settings || statistics || detail || drag || e.isComposing) return
+      if (editing || recording || deferring || goalPanel || manager || settings || binOpen || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         undo()
@@ -429,6 +451,13 @@ function App() {
           <button className="add-here" onClick={() => add('')}><Plus />添加任务</button>
         </div>
       </section>
+      <button className="bin-entry" aria-label="回收站" aria-haspopup="dialog" onClick={() => {
+        setData(current => pruneTrash(current))
+        setBinOpen(true)
+      }}>
+        <Trash2 />回收站
+        {!!stored.trash?.length && <span className="count">{stored.trash.length}</span>}
+      </button>
       <button className="settings" onClick={() => setSettings(true)}><Settings2 />看板设置</button>
     </aside>
 
@@ -496,6 +525,8 @@ function App() {
       saveCategories={next => commit(next, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => remove(editing)} />}
+    {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
+      close={() => setBinOpen(false)} restore={restoreDeleted} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <ThemePicker {...appearance} />
       <button className="board-switch" role="switch" aria-checked={order.pendingFirst} aria-label="优先显示未完成"
@@ -506,7 +537,7 @@ function App() {
       {order.unsaved && <p role="alert">浏览器未能保存排序偏好，本次页面仍可使用。</p>}
       <div className="options">
         <h3>本地数据</h3>
-        <p>数据保存在当前浏览器。导入前建议先导出一份备份。</p>
+        <p>数据保存在当前浏览器。导出的备份包含回收站中的任务，导入前建议先备份。</p>
       </div>
       <BackupImport restore={restore} />
       <div className="options">
