@@ -89,14 +89,13 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 
 .week-board .day-cell.today { background: var(--pale); box-shadow: inset 0 0 0 1px var(--active-border); }
 .past-day-shade {
   position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
-  --ink: color-mix(in srgb, var(--heading) 24%, #616975);
-  --dot-ink: color-mix(in srgb, var(--ink) 15%, transparent);
+  --dot-ink: color-mix(in srgb, var(--accent) 13%, transparent);
   --screen: radial-gradient(circle, var(--dot-ink) .8px, transparent 1.3px);
   background:
     var(--screen) 0 0 / 10px 10px, var(--screen) 5px 5px / 10px 10px,
     repeating-linear-gradient(135deg, transparent 0 32px, #ffffff60 32px 34px,
       transparent 34px 38px, #ffffff60 38px 39px, #ffffff12 39px 68px),
-    color-mix(in srgb, var(--ink) 8%, transparent);
+    color-mix(in srgb, var(--meter) 8%, transparent);
 }
 .day-cell:is([data-over],:has(:focus-visible)) .past-day-shade { opacity: .25; }
 @media (hover: hover) {
