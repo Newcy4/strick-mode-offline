@@ -1,6 +1,6 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
-import { addDays, elapsed, isTime, weekday, type Task } from './planner'
+import { addDays, elapsed, expandHistory, isTime, weekday, type Task } from './planner'
 import { applies, type WeeklyRule } from './repeats'
 
 function check(valid: unknown, message: string): asserts valid {
@@ -92,7 +92,7 @@ export function parseBackup(source: string): Planner {
       (rule.end === undefined || (monday(rule.end) && rule.end > rule.start)), where + '的 ID 或起止周无效。')
     template(rule.template, where)
     check(!('actual' in rule.template), where + '的模板不能包含实际用时。')
-    check(!('deferredFrom' in rule.template), where + '的模板不能包含推迟记录。')
+    check(!('deferredFrom' in rule.template || 'previousId' in rule.template), where + '的模板不能包含推迟记录。')
     const s = rule.schedule
     check(object(s), where + '缺少重复方式。')
     if ('days' in s) {
@@ -117,9 +117,9 @@ export function parseBackup(source: string): Planner {
     template(t, where)
     unique(ids, t.id, where)
     check((t.date === '' || date(t.date)) && typeof t.done === 'boolean' && flag(t.demo), where + '的日期或完成状态无效。')
-    const trail = t.deferredFrom
+    const trail = 'deferredFrom' in t ? t.deferredFrom : undefined
     if (trail !== undefined) {
-      check(Array.isArray(trail) && date(trail[0]) && trail.every((day, i) =>
+      check(t.previousId === undefined && Array.isArray(trail) && date(trail[0]) && trail.every((day, i) =>
         (day === '' || date(day)) && day !== (trail[i + 1] ?? t.date)), where + '的推迟记录无效。')
     }
     if (t.actual !== undefined) {
@@ -133,7 +133,7 @@ export function parseBackup(source: string): Planner {
     const match = /^.+:(\d{4}-\d{2}-\d{2}):(\d+)$/.exec(id)
     check(match && monday(match[1]) && integer(Number(match[2]), 0, 98), '跳过记录中的重复任务编号无效。')
   }
-  return data
+  return { ...data, tasks: expandHistory(data.tasks) }
 }
 
 function validateOccurrence(task: Task, series: Map<string, WeeklyRule[]>, where: string) {

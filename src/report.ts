@@ -1,6 +1,6 @@
 import type { Planner } from './goals'
 import { categoryOptions } from './categories'
-import { dayNumber, monthNumber, monthOf, taskMinutes, weekOf, type Task } from './planner'
+import { activeTasks, dayNumber, monthNumber, monthOf, taskMinutes, weekOf, type Task } from './planner'
 import { project } from './repeats'
 
 const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + taskMinutes(t), 0)
@@ -21,7 +21,7 @@ export function report(data: Planner, date: string, weekly: boolean) {
   // afterwards so adjacent months and unscheduled copies never enter totals.
   const calendar = weekly ? weekOf(date) : monthOf(date)
   const dates = weekly ? calendar : calendar.filter(d => d.slice(0, 7) === date.slice(0, 7))
-  const tasks = project(data, calendar).tasks.filter(t => dates.includes(t.date))
+  const tasks = activeTasks(project(data, calendar).tasks).filter(t => dates.includes(t.date))
     .sort((a, b) => a.date.localeCompare(b.date))
   const all = group('all', '全部安排', tasks)
   const days = dates.map(d => group(d, monthNumber(d) + '月' + dayNumber(d) + '日', tasks.filter(t => t.date === d)))

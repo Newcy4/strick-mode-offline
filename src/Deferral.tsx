@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, CalendarClock, ChevronUp, History, Inbox, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
 import { AnchoredDialog } from './Dialog'
 import { addDays, weekday, weekdays, type Task } from './planner'
 
@@ -47,19 +47,31 @@ export function DeferPopover({ target, today, close, save }: {
   </AnchoredDialog>
 }
 
-export function DeferralBadge({ task }: { task: Task }) {
-  const trail = task.deferredFrom
-  if (!trail?.length) return null
-  const label = '推迟记录 · ' + [...trail, task.date].map(stopLabel).join(' → ')
+export function LockedCard({ task, next, mode, tone }: {
+  task: Task
+  next: Task
+  mode: 'day' | 'detail' | 'month'
+  tone: string
+}) {
+  const to = next.date && task.date.slice(0, 4) === next.date.slice(0, 4) ? shortDate(next.date) : stopLabel(next.date)
+  const label = task.title + ' · 已推迟至' + (next.date || '任务池')
+  return <article className={['card', mode, tone, 'locked-card'].join(' ')}
+    data-task={task.id} data-group="0" aria-disabled="true" aria-label={label} title={label}>
+    <LockKeyhole />
+    <span className="card-title">{task.title}</span>
+    {mode !== 'month' && <span className="locked-destination"><CornerDownRight />已推迟至 {to}</span>}
+  </article>
+}
+
+export function DeferralBadge({ stops }: { stops: string[] }) {
+  const label = '推迟记录 · ' + stops.map(stopLabel).join(' → ')
   return <span className="deferred-badge" title={label} aria-label={label}>
-    <History /><span>推迟自 {shortDate(trail[0])}</span>
+    <History /><span>推迟自 {shortDate(stops[0])}</span>
   </span>
 }
 
-export function DeferralHistory({ task }: { task: Task }) {
+export function DeferralHistory({ stops }: { stops: string[] }) {
   const [expanded, setExpanded] = useState(false)
-  if (!task.deferredFrom?.length) return null
-  const stops = [...task.deferredFrom, task.date]
   const long = stops.length > 4
   const shown = long && !expanded ? [stops[0], null, ...stops.slice(-2)] : stops
   return <section className="deferral-history" aria-label="推迟记录">

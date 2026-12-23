@@ -8,15 +8,15 @@ import {
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
-  addDays, dateKey, dayNumber, isOverdue, type ActualTime,
-  monthNumber, monthOf, monthStart, monthTitle, move, reschedule, weekday, weekdays, weekOf,
+  activeTasks, addDays, dateKey, dayNumber, isOverdue, type ActualTime,
+  monthNumber, monthOf, monthStart, monthTitle, move, priorCards, successors, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
 import { categoryOptions, type Category } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
 import { Dialog } from './Dialog'
-import { DeferButton, DeferPopover, DeferralBadge, type DeferTarget } from './Deferral'
+import { DeferButton, DeferPopover, DeferralBadge, LockedCard, type DeferTarget } from './Deferral'
 import { GoalPanel } from './GoalPanel'
 import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
@@ -72,12 +72,16 @@ function App() {
   const todayColumn = weekly ? week.indexOf(today) : -1
   const data = project(stored, dates)
   const { tasks, goals } = data
+  const byId = new Map(tasks.map(t => [t.id, t]))
+  const nextById = successors(tasks)
+  const active = activeTasks(tasks, nextById)
+  const stops = (t: Task) => [...priorCards(t, byId).map(p => p.date), t.date]
   const isInPeriod = (date: string) => weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
   const period = (isInPeriod(today) ? '本' : '该') + (weekly ? '周' : '月')
   const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
     (!hideDone || !t.done || finishing.some(item => item.id === t.id)))
-  const pool = stackPool(scopedPool(tasks, cursor))
-  const demoCount = tasks.filter(t => t.demo).length
+  const pool = stackPool(scopedPool(active, cursor))
+  const demoCount = active.filter(t => t.demo).length
   const notify = (text: string, undo = true) => setNotice({ text, undo })
 
   useEffect(() => {
@@ -102,6 +106,12 @@ function App() {
       if (data) {
         canPersist.current = true
         setDeferring(undefined)
+        // A different tab may have removed or advanced the card being edited.
+        setEditing(current => {
+          if (!current?.id) return current
+          const latest = data.tasks.find(t => t.id === current.id)
+          return latest?.previousId === current.previousId && latest?.date === current.date ? current : undefined
+        })
         setData(data)
         history.current = []
         setNotice(undefined)
@@ -164,7 +174,7 @@ function App() {
   }
   function openRule(draft: RepeatDraft) {
     const goal = goals.find(g => g.id === draft.goalId)
-    const example = goal && tasks.find(t => t.goalId === goal.id)
+    const example = goal && active.find(t => t.goalId === goal.id)
     setDraft(draft)
     setEditing({
       id: '', date: '', done: false, title: goal?.title ?? '', goalId: goal?.id, notes: '',
@@ -196,27 +206,44 @@ function App() {
     }
   }
   function save(task: Task) {
-    const { date, ...fields } = task
-    const next = task.id ? tasks.map(t => {
-      if (t.id !== task.id) return t
-      return reschedule(occurrence(t, fields), date, today)
-    }) : [...tasks, { ...task, id: crypto.randomUUID() }]
+    const next = task.id ? move(tasks, task.id, task.date, today, { edited: task })
+      : [...tasks, { ...task, id: crypto.randomUUID() }]
     commit({ ...data, tasks: next }, !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
     if (task.date && !isInPeriod(task.date)) navigate(task.date)
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
     setEditing(undefined)
   }
+  function remove(task: Task) {
+    const previous = task.previousId && byId.get(task.previousId)
+    const next = deleteOnce(data, task)
+    closeEditor()
+    if (!previous) {
+      commit(next, task.repeat ? '已删除本次任务' : '已删除任务')
+      return
+    }
+    const date = previous.date
+    commit(next, date ? '已恢复 ' + monthNumber(date) + '月' + dayNumber(date) + '日的安排' : '已恢复到任务池')
+    setDetail('')
+    setGoalPanel(undefined)
+    if (category !== 'all' && previous.category !== category) setCategory('all')
+    if (previous.done) setHideDone(false)
+    if (date) setDrawer(false)
+    showDestination(date)
+  }
   function defer(date: string) {
     if (!deferring) return
     const { task } = deferring
     const before = date ? forDay(tasks, date)[0]?.id : pool[0]?.task.id
-    const next = move(tasks, task.id, date, today, before)
+    const next = move(tasks, task.id, date, today, { before })
     commit({ ...data, tasks: next }, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
     setDeferring(undefined)
     setDetail('')
+    if (date && category !== 'all' && task.category !== category) setCategory('all')
+    showDestination(date)
+  }
+  function showDestination(date: string) {
     if (date) {
-      if (category !== 'all' && task.category !== category) setCategory('all')
       if (!isInPeriod(date) || (weekly && board.current && board.current.scrollWidth > board.current.clientWidth)) navigate(date)
     } else {
       setCollapsed(false)
@@ -270,8 +297,8 @@ function App() {
     // Reordering within the pool moves a whole stack. Scheduling draws one copy.
     const copies = !date && !task.date ? pool.find(stack => stack.task.id === task.id)?.copies : undefined
     const next = copies
-      ? copies.reduce((list, copy) => move(list, copy.id, '', today, before), tasks)
-      : move(tasks, task.id, date, today, before)
+      ? copies.reduce((list, copy) => move(list, copy.id, '', today, { before }), tasks)
+      : move(tasks, task.id, date, today, { before })
     if (task.date === date) {
       const ids = (list: Task[]) => forDay(list, date, true).map(t => t.id).join(',')
       if (ids(tasks) === ids(next)) return
@@ -306,6 +333,11 @@ function App() {
   }
   function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail', copies = 1) {
     const { tone, label } = categoryFor(t.category)
+    const next = nextById.get(t.id)
+    if (next && mode !== 'pool') return <div className="slot" key={t.id}>
+      {line(mode + t.date, t.id)}
+      <LockedCard task={t} next={next} mode={mode} tone={tone} />
+    </div>
     const Icon = icons[t.category] ?? Tag
     const goal = goals.find(g => g.id === t.goalId)
     const compact = mode === 'month'
@@ -327,8 +359,8 @@ function App() {
         </div>}
         {compact && deferButton}
         {!compact && <TaskDuration task={t} />}
-        {inPool && t.repeat && !t.deferredFrom && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
-        {t.deferredFrom && <DeferralBadge task={t} />}
+        {inPool && t.repeat && !t.previousId && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
+        {t.previousId && <DeferralBadge stops={stops(t)} />}
         {!compact && (goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
           {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
@@ -410,7 +442,7 @@ function App() {
         <button className="primary" title="新建任务 (N)" onClick={() => add(cursor)}><Plus /><span>新建任务</span></button>
       </header>
       {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
-      {weekly && <Progress tasks={tasks} week={week} period={period} cursor={cursor} today={today} goals={goals}
+      {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
         draggingOverGoal={drag?.target?.zone.startsWith('goal:') ?? false}
         openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
       <nav className="filters">
@@ -453,10 +485,10 @@ function App() {
     }} />}
     {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
-    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule}
+    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(editing)}
       saveCategories={next => commit(next, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
-      remove={() => { commit(deleteOnce(data, editing), editing.repeat ? '已删除本次任务' : '已删除任务'); closeEditor() }} />}
+      remove={() => remove(editing)} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <ThemePicker {...appearance} />
       <button className="board-switch" role="switch" aria-checked={order.pendingFirst} aria-label="优先显示未完成"
@@ -474,7 +506,7 @@ function App() {
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
-        <p>点击过期任务上的推迟按钮，选一个新日期或收回到任务池。打开任务可查看推迟记录。</p>
+        <p>推迟任务后，原日期会保留只读卡片。删除最新安排可恢复上一步，逐次删除可逐步回退。</p>
         <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>

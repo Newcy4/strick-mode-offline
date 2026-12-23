@@ -20,13 +20,14 @@ type EditorProps = {
   saveRule: (rule: WeeklyRule, previous?: WeeklyRule) => void
   newGoal: (goal: Goal) => void
   initial: Task
+  stops: string[]
   today: string
   close: () => void
   save: (task: Task) => void
   remove: () => void
 }
 
-export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, today, close, save, remove }: EditorProps) {
+export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, stops, today, close, save, remove }: EditorProps) {
   const { goals } = data
   const categories = categoryOptions(data)
   const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
@@ -66,7 +67,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         template: { title, category, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
-      {task.id && !repeating && <DeferralHistory task={initial} />}
+      {task.previousId && !repeating && <DeferralHistory stops={stops} />}
       <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
         value={task.title} onChange={e => update({ title: e.target.value })} />
       <div className="field">
@@ -140,8 +141,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       <textarea aria-label="备注" maxLength={2000} placeholder="添加备注…" value={task.notes} onChange={e => update({ notes: e.target.value })} />
       <footer>
         {task.id && !repeating && <>
-          <button type="button" title="删除任务" className="icon danger" onClick={remove}><Trash2 /></button>
-          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, deferredFrom: undefined })}><Copy /></button>
+          <button type="button" aria-label="删除任务" title={task.previousId ? '删除本次安排，恢复上一步' : '删除任务'} className="icon danger" onClick={remove}><Trash2 /></button>
+          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, previousId: undefined })}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
         <button type="submit" className="primary" disabled={!canSave}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>

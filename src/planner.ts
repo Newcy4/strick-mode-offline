@@ -10,7 +10,7 @@ export type Task = {
   plannedStart?: string
   actual?: ActualTime
   date: string // An empty date means the task is in the unscheduled pool.
-  deferredFrom?: string[] // Prior stops, including '' for the pool. The current stop is always date.
+  previousId?: string // The preceding, read-only card in this deferral chain.
   done: boolean
   notes: string
   goalId?: string
@@ -72,26 +72,91 @@ export function isOverdue(task: Task, today: string) {
   return !task.done && !!task.date && task.date < today
 }
 
-// Start a trail only when postponing overdue work. Once started, keep it
-// continuous across manual changes and trips through the pool.
-export function reschedule(task: Task, date: string, today: string): Task {
-  if (task.date === date) return task
-  const next = { ...task, date }
-  if (task.deferredFrom || (isOverdue(task, today) && (!date || date > task.date))) {
-    next.deferredFrom = [...(task.deferredFrom ?? []), task.date]
-  }
-  if (task.repeat) next.repeat = { ...task.repeat, adjusted: true }
+// Each card stays in its own queue. A card is locked exactly while it has
+// a successor, so removing the tail never needs a second state update.
+export function successors(tasks: Task[]) {
+  const next = new Map<string, Task>()
+  for (const task of tasks) if (task.previousId) next.set(task.previousId, task)
   return next
 }
 
-// Array order is shared between views. Anchor by task ID so filtering never
-// changes which two visible cards the user is dropping between.
-export function move(tasks: Task[], id: string, date: string, today: string, before?: string) {
-  const task = tasks.find(t => t.id === id)
-  if (!task || before === id) return tasks
-  const result = tasks.filter(t => t.id !== id)
-  const index = result.findIndex(t => t.id === before && t.date === date)
-  result.splice(index < 0 ? result.length : index, 0, reschedule(task, date, today))
+export function activeTasks(tasks: Task[], next = successors(tasks)) {
+  return tasks.filter(t => !next.has(t.id))
+}
+
+export function priorCards(task: Task, byId: Map<string, Task>) {
+  const previous: Task[] = []
+  while (task.previousId) {
+    const parent = byId.get(task.previousId)
+    if (!parent || previous.length >= byId.size) throw new Error('推迟记录缺失或循环引用。')
+    previous.push(parent)
+    task = parent
+  }
+  return previous.reverse()
+}
+
+// Keep the logical ID (including a recurring occurrence's slot) on the
+// active card. Historical snapshots must never generate more occurrences.
+function snapshot(task: Task): Task {
+  return { ...task, id: crypto.randomUUID(), repeat: undefined }
+}
+
+// Older backups have dates only, so place reconstructed cards next to the
+// task in storage, using the best available title, category and estimate.
+export function expandHistory(tasks: Task[]): Task[] {
+  const cards = tasks.flatMap((item: Task & { deferredFrom?: string[] }) => {
+    if (!item.deferredFrom) return [item]
+    const { deferredFrom, ...task } = item
+    const history = deferredFrom.map(date => {
+      const previous = snapshot({ ...task, date, done: false, actual: undefined })
+      task.previousId = previous.id
+      return previous
+    })
+    return [...history, task]
+  })
+  const byId = new Map(cards.map(t => [t.id, t]))
+  const locked = new Set<string>()
+  for (const task of cards) {
+    if (task.previousId === undefined) continue
+    const previous = byId.get(task.previousId)
+    if (!previous || previous.repeat || previous.date === task.date || locked.has(previous.id)) {
+      throw new Error('推迟记录中的前序任务无效或有多个后续任务。')
+    }
+    locked.add(previous.id)
+  }
+  // With at most one successor per card, only a cycle has no reachable tail.
+  let visited = 0
+  for (const task of cards) {
+    if (!locked.has(task.id)) visited += 1 + priorCards(task, byId).length
+  }
+  if (visited !== cards.length) throw new Error('推迟记录存在循环引用。')
+  return cards
+}
+
+// Both drag/drop and the editor use this transition. Save the old fields
+// before applying edits, even if date and title changed in the same save.
+export function move(tasks: Task[], id: string, date: string, today: string,
+  { before, edited }: { before?: string; edited?: Task } = {}) {
+  const source = tasks.findIndex(t => t.id === id)
+  const task = tasks[source]
+  if (!task || before === id || tasks.some(t => t.previousId === id)) return tasks
+  const next = { ...(edited ?? task), date }
+  const changed = task.date !== date
+  if ((edited || changed) && task.repeat) next.repeat = { ...task.repeat, adjusted: true }
+  if (edited && !changed) return tasks.map(t => t === task ? next : t)
+
+  const defer = changed && (task.previousId || (isOverdue(task, today) && (!date || date > task.date)))
+  const result = tasks.slice()
+  if (defer) {
+    const previous = snapshot(task)
+    result[source] = previous
+    next.previousId = previous.id
+  } else {
+    result.splice(source, 1)
+  }
+  // The editor keeps the existing array position among unrelated tasks.
+  const index = edited ? source : result.findIndex(t => t.id === before && t.date === date)
+  result.splice(index < 0 ? result.length : index, 0, next)
   return result
 }
 

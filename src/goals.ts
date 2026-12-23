@@ -1,6 +1,6 @@
 import { inRepeatWeek, type WeeklyRule } from './repeats'
 import { categoryOptions, tones, type CategoryConfig, type Tone } from './categories'
-import { dateKey, examples, weekOf, type Task } from './planner'
+import { activeTasks, dateKey, examples, expandHistory, priorCards, weekOf, type Task } from './planner'
 
 export const cycleNames = { week: '每周', month: '每月', total: '长期' }
 export type Cycle = keyof typeof cycleNames
@@ -31,7 +31,7 @@ export function goalStats(goal: Goal, tasks: Task[], cursor: string) {
   const week = weekOf(cursor)
   const inPeriod = (date: string) => goal.cycle === 'total' ||
     (goal.cycle === 'week' ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7))
-  const linked = tasks.filter(t => t.goalId === goal.id && (t.date ? inPeriod(t.date) : inRepeatWeek(t, week[0])))
+  const linked = activeTasks(tasks).filter(t => t.goalId === goal.id && (t.date ? inPeriod(t.date) : inRepeatWeek(t, week[0])))
   const value = goal.manual?.value ?? linked.filter(t => t.date && t.done).length
   const percent = Math.min(100, value / goal.target * 100)
   const unit = goal.manual?.unit ?? '项'
@@ -69,13 +69,18 @@ export function readPlanner(): Planner | null {
     const categories = categoryOptions(data).map(c => c.id)
     if (Array.isArray(data.skipped) && Array.isArray(data.rules) && data.rules.every(r => categories.includes(r.template.category)) &&
         Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
-        Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) return data
+        Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) {
+      data.tasks = expandHistory(data.tasks)
+      return data
+    }
   } catch { /* Never replace unreadable data. */ }
   return null
 }
 
 export function withoutExamples(data: Planner): Planner {
-  const tasks = data.tasks.filter(t => !t.demo)
+  const byId = new Map(data.tasks.map(t => [t.id, t]))
+  const keep = new Set(activeTasks(data.tasks).filter(t => !t.demo).flatMap(t => [...priorCards(t, byId), t]))
+  const tasks = data.tasks.filter(t => keep.has(t))
   const goals = data.goals.filter(g => !g.demo || data.rules.some(r => r.template.goalId === g.id) || tasks.some(t => t.goalId === g.id))
     .map(g => g.demo ? { ...g, demo: false } : g)
   return { ...data, tasks, goals }
