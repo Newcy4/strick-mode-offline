@@ -3,7 +3,7 @@ import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings, X } f
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
-import { addDays, elapsed, weekday, weekOf, type Task } from './planner'
+import { addDays, canSchedule, elapsed, weekday, weekOf, type Task } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
 import { DeferralHistory } from './Deferral'
@@ -48,7 +48,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const [start, setStart] = useState(first)
   const repeating = pattern !== 'once'
   const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
-  const canSave = !!task.title.trim() && !invalidTime && (pattern !== 'days' || !!days.length)
+  const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
+  const canSave = !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
   const [creating, setCreating] = useState(false)
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
   const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close}>
@@ -101,8 +102,11 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           <button type="button" aria-pressed={!task.date} onClick={() => update({ date: '' })}><Inbox />任务池</button>
           <button type="button" aria-pressed={task.date === today} onClick={() => update({ date: today })}>今天</button>
           <button type="button" aria-pressed={task.date === addDays(today, 1)} onClick={() => update({ date: addDays(today, 1) })}>明天</button>
-          <input type="date" aria-label="安排日期" min="1000-01-01" max="9999-12-31" value={task.date} onChange={e => update({ date: e.target.value })} />
+          <input type="date" aria-label="安排日期" aria-invalid={invalidDate}
+            min={task.previousId && (!initial.date || initial.date >= today) ? today : '1000-01-01'}
+            max="9999-12-31" value={task.date} onChange={e => update({ date: e.target.value })} />
         </div>
+        {invalidDate && <p role="alert">已推迟的任务只能改到今天或之后，也可以收回任务池。</p>}
       </div>}
       {repeating && !previous && <div className="start-presets">
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>

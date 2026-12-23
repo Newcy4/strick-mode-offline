@@ -1,3 +1,5 @@
+.ghost:has(small) { outline: 1px solid #d89388; }
+.ghost small,.dates + [role="alert"] { display: block; margin-top: 5px; color: #953c32; font-size: 12px; font-weight: 500; }
 .defer-button {
   flex: none; gap: 3px; margin-block: -4px; padding: 0 6px; height: 25px; border-radius: 7px;
   color: var(--color); background: #ffffffa8; font-size: 11px; font-weight: 550;

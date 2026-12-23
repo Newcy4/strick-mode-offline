@@ -72,6 +72,11 @@ export function isOverdue(task: Task, today: string) {
   return !task.done && !!task.date && task.date < today
 }
 
+// Keeping the same date is always valid, even for edits and sorting after midnight.
+export function canSchedule(task: Task, date: string, today: string) {
+  return !task.previousId || !date || date === task.date || date >= today
+}
+
 // Each card stays in its own queue. A card is locked exactly while it has
 // a successor, so removing the tail never needs a second state update.
 export function successors(tasks: Task[]) {
@@ -139,13 +144,15 @@ export function move(tasks: Task[], id: string, date: string, today: string,
   { before, edited }: { before?: string; edited?: Task } = {}) {
   const source = tasks.findIndex(t => t.id === id)
   const task = tasks[source]
-  if (!task || before === id || tasks.some(t => t.previousId === id)) return tasks
+  if (!task || before === id || !canSchedule(task, date, today) || tasks.some(t => t.previousId === id)) return tasks
   const next = { ...(edited ?? task), date }
   const changed = task.date !== date
   if ((edited || changed) && task.repeat) next.repeat = { ...task.repeat, adjusted: true }
   if (edited && !changed) return tasks.map(t => t === task ? next : t)
 
-  const defer = changed && (task.previousId || (isOverdue(task, today) && (!date || date > task.date)))
+  // Only a missed day becomes history. Moving a pending arrangement between
+  // today, future dates and the pool just updates the same card.
+  const defer = isOverdue(task, today) && (!date || date >= today)
   const result = tasks.slice()
   if (defer) {
     const previous = snapshot(task)
@@ -157,6 +164,15 @@ export function move(tasks: Task[], id: string, date: string, today: string,
   // The editor keeps the existing array position among unrelated tasks.
   const index = edited ? source : result.findIndex(t => t.id === before && t.date === date)
   result.splice(index < 0 ? result.length : index, 0, next)
+  // Earlier versions also locked future dates and pool stops. Moving back
+  // onto that exact stop must not leave two adjacent cards on the same date.
+  if (changed && !defer && task.previousId) {
+    const previous = result.findIndex(t => t.id === task.previousId && t.date === date)
+    if (previous >= 0) {
+      next.previousId = result[previous].previousId
+      result.splice(previous, 1)
+    }
+  }
   return result
 }
 

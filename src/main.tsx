@@ -8,7 +8,7 @@ import {
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
-  activeTasks, addDays, dateKey, dayNumber, isOverdue, type ActualTime,
+  activeTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime,
   monthNumber, monthOf, monthStart, monthTitle, move, priorCards, successors, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
@@ -284,6 +284,10 @@ function App() {
     }
   }
   const { drag, start } = useDrag<Task>((task, date, before, zoneName) => {
+    if (!canSchedule(task, date, today)) {
+      notify('已推迟的任务不能移到今天之前', false)
+      return
+    }
     if (zoneName.startsWith('goal:')) {
       const goal = goals.find(g => 'goal:' + g.id === zoneName)
       if (!goal || task.goalId === goal.id) return
@@ -325,11 +329,18 @@ function App() {
     return () => window.removeEventListener('keydown', handleKey)
   })
 
+  const blocked = drag?.target && !canSchedule(drag.task, drag.target.date, today)
+  const target = blocked ? undefined : drag?.target
+  const ghost = drag && <div className={'ghost ' + categoryFor(drag.task.category).tone}
+    style={{ left: drag.x, top: drag.y }}>
+    {drag.task.title}
+    {blocked && <small>不能移到今天之前</small>}
+  </div>
   function zone(name: string, date: string) {
-    return { 'data-zone': name, 'data-date': date, 'data-over': drag?.target?.zone === name || undefined }
+    return { 'data-zone': name, 'data-date': date, 'data-over': target?.zone === name || undefined }
   }
   function line(name: string, before?: string) {
-    return drag?.target?.zone === name && drag.target.before === before ? <div className="insert" /> : null
+    return target?.zone === name && target.before === before ? <div className="insert" /> : null
   }
   function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail', copies = 1) {
     const { tone, label } = categoryFor(t.category)
@@ -409,7 +420,7 @@ function App() {
         <button className="icon desktop" aria-label="收起侧边栏" onClick={() => setCollapsed(true)}><PanelLeftClose /></button>
         <button className="icon mobile" aria-label="关闭" onClick={() => setDrawer(false)}><X /></button>
       </div>
-      <MiniCalendar {...{ today, cursor, view, navigate, zone: drag?.target?.zone }} />
+      <MiniCalendar {...{ today, cursor, view, navigate, zone: target?.zone }} />
       <section className="pool-section" {...zone('pool', '')}>
         <header><Inbox /><h2>任务池</h2><span className="count">{pool.length}</span>
           <button className="icon repeat-entry" title="重复任务" aria-label="管理重复任务" onClick={() => openManager()}><Repeat2 /></button>
@@ -443,7 +454,7 @@ function App() {
       </header>
       {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
       {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
-        draggingOverGoal={drag?.target?.zone.startsWith('goal:') ?? false}
+        draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
         openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
       <nav className="filters">
         <div className="filter-options">
@@ -472,7 +483,7 @@ function App() {
         {forDay(tasks, detail, true).map(t => card(t, 'detail'))}
         {line('detail' + detail)}
         <button className="add-here" onClick={() => add(detail)}><Plus />添加任务</button>
-        {drag && <div className={'ghost ' + categoryFor(drag.task.category).tone} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
+        {ghost}
       </div>
       {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
     </Dialog>}
@@ -506,14 +517,14 @@ function App() {
         <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
-        <p>推迟任务后，原日期会保留只读卡片。删除最新安排可恢复上一步，逐次删除可逐步回退。</p>
+        <p>推迟后可在今天、未来日期和任务池之间调整。只有再次过期且未完成，改期时才会新增推迟记录。删除最新安排可恢复上一步。</p>
         <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">在触摸屏上，拖动卡片的分类图标或任务池的六点手柄来安排任务，拖到左上角可放回任务池。滑动标题可以滚动列表。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>
       </div>
     </Dialog>}
     {notice && <div className="toast" role="status"><span>{notice.text}</span>{notice.undo && <button onClick={undo}>撤销</button>}</div>}
-    {drag && !detail && <div className={'ghost ' + categoryFor(drag.task.category).tone} style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
+    {!detail && ghost}
   </div>
 }
 
