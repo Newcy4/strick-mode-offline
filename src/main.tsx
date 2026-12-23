@@ -66,6 +66,7 @@ function App() {
   const week = weekOf(cursor)
   const weekly = view === 'week'
   const dates = weekly ? week : monthOf(cursor)
+  const todayColumn = weekly ? week.indexOf(today) : -1
   const data = project(stored, dates)
   const { tasks, goals } = data
   const isInPeriod = (date: string) => weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
@@ -311,7 +312,7 @@ function App() {
     </div>
   }
 
-  function day(date: string) {
+  function day(date: string, index: number) {
     const list = forDay(visible, date)
     const name = (weekly ? 'day' : 'month') + date
     const outside = !weekly && !isInPeriod(date)
@@ -328,6 +329,8 @@ function App() {
       {shown.map(t => card(t, weekly ? 'day' : 'month'))}
       {line(name)}
       {weekly && <button className="add-here" onClick={() => add(date)}><Plus />添加任务</button>}
+      {index < todayColumn && <div className="past-day-shade" aria-hidden="true"
+        style={{ animationDelay: 90 + index * 220 + 'ms' }} />}
       {!weekly && list.length > shown.length && <button className="more" onClick={() => setDetail(date)}>+{list.length - shown.length} 项</button>}
     </section>
   }
