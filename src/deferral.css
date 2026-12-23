@@ -52,8 +52,8 @@
 .defer-presets button:hover,.defer-pool:hover { background: var(--banner); color: var(--accent); }
 .defer-presets button:hover small,.defer-presets button:first-child small { color: var(--caption); }
 .defer-date { display: flex; gap: 7px; margin: 10px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.defer-date input,.defer-date button { height: 35px; font-size: 13px; }
-.defer-date input { padding: 4px 8px; flex: 1; }
+.defer-date button { height: 35px; font-size: 13px; }
+.defer-date .picker-trigger { padding: 4px 8px; flex: 1; }
 .defer-pool { width: 100%; height: 34px; color: var(--caption); font-size: 13px; }
 .defer-pool svg { width: 16px; }
 

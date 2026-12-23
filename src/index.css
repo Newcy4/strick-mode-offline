@@ -1,0 +1,44 @@
+@layer theme, base, board, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles.css" layer(board);
+@import "./task-time.css" layer(board);
+@import "./deferral.css" layer(board);
+@import "./statistics.css" layer(board);
+@import "./themes.css" layer(board);
+
+/* Keep the board's existing reset. Give shadcn components the border and
+   table defaults they need without resetting dialogs or task cards. */
+@layer base {
+  :where([data-slot], [data-slot] *) {
+    border: 0 solid var(--line);
+    box-sizing: border-box;
+  }
+  :where([data-slot] th, [data-slot] td) { padding: 0; }
+}
+
+/* Map shadcn colors to the active board palette, including the yellow
+   theme's dark foreground on primary buttons. */
+@custom-variant dark (&:is(.dark *));
+@theme inline {
+  --color-background: white;
+  --color-foreground: #242b29;
+  --color-card: white;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: white;
+  --color-popover-foreground: var(--color-foreground);
+  --color-primary: var(--primary, #167554);
+  --color-primary-foreground: var(--on-primary, white);
+  --color-secondary: var(--pale, #eff8f3);
+  --color-secondary-foreground: var(--heading, #173e31);
+  --color-muted: var(--soft);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--wash, #eff8f3);
+  --color-accent-foreground: var(--accent, #167554);
+  --color-destructive: #b14040;
+  --color-border: var(--line);
+  --color-input: #dde3df;
+  --color-ring: var(--outline, #6cb998);
+}

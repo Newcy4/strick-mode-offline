@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings, X } from 'lucide-react'
+import { DatePicker } from './components/DatePicker'
+import { TimePicker } from './components/TimePicker'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
@@ -93,8 +95,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           setPattern(next)
         }} setAmount={v => { setCustomCount(true); setAmount(v) }} amount={amount} days={days} setDays={setDays} />}
       {repeating ? <div className="repeat-start">
-        <label>起始周<input type="date" required disabled={!!previous} min="1000-01-01" max="9999-12-31" value={start}
-          onChange={e => setStart(e.target.value)} onBlur={() => start && setStart(weekOf(start)[0])} /></label>
+        <label>起始周<DatePicker label="起始周" disabled={!!previous} value={start}
+          onChange={day => setStart(weekOf(day)[0])} /></label>
         <p>{previous ? '从该周起修改，保留已完成和手动调整的安排。' :
           task.id ? '保留原任务，从所选周开始另建重复任务。' : '从所选周的周一开始，每周自动安排。'}</p>
       </div> : <div className="field"><strong><CalendarDays />安排日期</strong>
@@ -102,9 +104,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           <button type="button" aria-pressed={!task.date} onClick={() => update({ date: '' })}><Inbox />任务池</button>
           <button type="button" aria-pressed={task.date === today} onClick={() => update({ date: today })}>今天</button>
           <button type="button" aria-pressed={task.date === addDays(today, 1)} onClick={() => update({ date: addDays(today, 1) })}>明天</button>
-          <input type="date" aria-label="安排日期" aria-invalid={invalidDate}
-            min={task.previousId && (!initial.date || initial.date >= today) ? today : '1000-01-01'}
-            max="9999-12-31" value={task.date} onChange={e => update({ date: e.target.value })} />
+          <DatePicker label="安排日期" value={task.date} min={task.previousId ? today : undefined}
+            onChange={date => update({ date })} />
         </div>
         {invalidDate && <p role="alert">已推迟的任务只能改到今天或之后，也可以收回任务池。</p>}
       </div>}
@@ -114,8 +115,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       </div>}
       <div className="planned-start">
         <label htmlFor="planned-start"><Clock3 />预计开始时间 <small>选填</small></label>
-        <input id="planned-start" aria-label="预计开始时间" type="time" value={task.plannedStart ?? ''}
-          onChange={e => update({ plannedStart: e.target.value || undefined })} />
+        <TimePicker id="planned-start" label="预计开始时间" value={task.plannedStart ?? ''}
+          onChange={plannedStart => update({ plannedStart })} />
         {task.plannedStart && <button type="button" className="icon" aria-label="清除预计开始时间"
           onClick={() => update({ plannedStart: undefined })}><X /></button>}
       </div>

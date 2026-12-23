@@ -17,7 +17,11 @@ export function NotePreview({ notes }: { notes: string }) {
     const below = innerHeight - anchor.bottom
     const above = anchor.top
     area.style.height = 'auto'
-    area.style.height = Math.min(area.scrollHeight, 220, Math.max(above, below) - 16) + 'px'
+    // Measure without the scrollbar. Engines round fractional line heights differently.
+    area.style.overflowY = 'hidden'
+    const limit = Math.min(220, Math.max(above, below) - 16)
+    area.style.height = Math.min(area.scrollHeight + 1, limit) + 'px'
+    if (area.scrollHeight > area.clientHeight) area.style.overflowY = 'auto'
     const { width, height } = box.getBoundingClientRect()
     const up = below < height + 8 && above > below
     const center = anchor.left + anchor.width / 2

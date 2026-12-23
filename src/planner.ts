@@ -23,7 +23,7 @@ export const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const pad = (value: number) => String(value).padStart(2, '0')
 export const dateKey = (date = new Date()) =>
   [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
-const localDate = (date: string) => new Date(date + 'T12:00:00')
+export const localDate = (date: string) => new Date(date + 'T12:00:00')
 export const dayNumber = (date: string) => Number(date.slice(-2))
 export const monthNumber = (date: string) => Number(date.slice(5, 7))
 export const monthTitle = (date: string) => date.slice(0, 4) + '年' + monthNumber(date) + '月'

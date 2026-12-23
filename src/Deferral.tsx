@@ -1,3 +1,4 @@
+import { DatePicker } from './components/DatePicker'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
 import { AnchoredDialog } from './Dialog'
@@ -39,8 +40,7 @@ export function DeferPopover({ target, today, close, save }: {
         })}
       </div>
       <div className="defer-date">
-        <input type="date" aria-label="推迟日期" required min={today} max="9999-12-31" value={date}
-          onChange={e => setDate(e.target.value)} />
+        <DatePicker label="推迟日期" min={today} value={date} onChange={setDate} />
         <button className="primary" disabled={date < today}>确定</button>
       </div>
       <button type="button" className="defer-pool" onClick={() => save('')}><Inbox />收回到任务池</button>

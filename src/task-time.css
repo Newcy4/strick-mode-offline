@@ -4,12 +4,12 @@
 .planned-start svg { width: 15px; }
 .planned-start label { white-space: nowrap; }
 .planned-start small { font-size: 12px; color: var(--muted); font-weight: 400; }
-.planned-start input { width: 128px; margin-left: auto; height: 35px; padding: 5px 8px; font-weight: 400; }
+.planned-start .picker-trigger { width: 128px; margin-left: auto; height: 35px; padding: 5px 8px; font-weight: 400; }
 .planned-start .icon { width: 24px; }
 @media (max-width: 360px) {
   .planned-start { flex-wrap: wrap; }
   .planned-start label { width: 100%; }
-  .planned-start input { flex: 1; }
+  .planned-start .picker-trigger { flex: 1; }
 }
 
 .tick { touch-action: none; -webkit-touch-callout: none; }
@@ -39,7 +39,7 @@
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 10px;
   font-size: 12px; font-weight: 550; color: #59615f;
 }
-.time-fields input { height: 38px; padding: 5px 7px; font-size: 14px; color: #242b29; }
+.time-fields .picker-trigger { height: 38px; padding: 5px 7px; font-size: 14px; color: #242b29; }
 .time-result { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 12px; }
 .time-result span { color: var(--accent); font-weight: 550; }
 .time-result label { display: flex; align-items: center; margin-left: auto; gap: 5px; color: #59615f; cursor: pointer; white-space: nowrap; }
@@ -49,6 +49,6 @@
 .time-result .danger { color: #b14040; }
 .editor-actual { margin-bottom: 14px; }
 .editor-actual .time-fields { color: inherit; font-size: 13px; font-weight: 600; gap: 6px 12px; }
-.editor-actual .time-fields input { height: 35px; font-size: 13px; font-weight: 400; }
+.editor-actual .time-fields .picker-trigger { height: 35px; font-size: 13px; font-weight: 400; }
 .editor-actual .time-result button { padding: 5px 7px; margin-block: -5px; color: var(--muted); }
 .editor-actual .time-result button:hover { color: #b14040; background: #fdf0ed; }

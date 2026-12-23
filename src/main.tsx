@@ -28,11 +28,7 @@ import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
 import { useTaskMotion } from './useTaskMotion'
 import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from './TaskTime'
-import './styles.css'
-import './task-time.css'
-import './deferral.css'
-import './statistics.css'
-import './themes.css'
+import './index.css'
 
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 function App() {

@@ -14,7 +14,7 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
 }
 .stat-summary button { gap: 13px; text-align: left; padding: 5px; margin: -5px; }
 .stat-summary button:hover { background-color: #ffffff70; }
-.stat-summary .ring { width: 60px; }
+.stat-summary .progress-ring { width: 60px; }
 .stat-summary strong { color: var(--heading); gap: 6px; margin-bottom: 6px; font-size: 16px; }
 .stat-summary strong svg { color: var(--accent); }
 .stat-summary>div { border-left: 1px solid var(--track); padding-left: 4%; }
@@ -148,8 +148,8 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
   .filters .stats-button { padding-inline: 6px; }
   .stat-summary { display: grid; grid-template-columns: 2fr 3fr; padding: 14px; gap: 14px; font-size: 12px; }
   .stat-summary button { grid-column: 1 / -1; transition: background-color .14s; justify-content: start; margin: -14px -14px 0; padding: 12px 14px; border-radius: 14px 14px 0 0; border-bottom: 1px solid var(--track); }
-  .stat-summary .ring { width: 50px; }
-  .stat-summary .ring b { font-size: 15px; }
+  .stat-summary .progress-ring { width: 50px; }
+  .stat-summary .progress-ring b { font-size: 15px; }
   .stat-summary>div:first-of-type { border: 0; padding: 0; }
   .stat-summary>div:last-child { padding-left: 12px; }
   .stat-summary strong { font-size: 14px; margin-bottom: 4px; }

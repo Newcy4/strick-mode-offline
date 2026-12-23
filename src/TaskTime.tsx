@@ -1,3 +1,4 @@
+import { TimePicker } from './components/TimePicker'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Timer, X } from 'lucide-react'
 import { AnchoredDialog } from './Dialog'
@@ -89,10 +90,10 @@ export function ActualTimeFields({ value, change, clear }: {
     <div className="time-fields">
       <label htmlFor="actual-start">实际开始时间</label>
       <label htmlFor="actual-end">实际完成时间</label>
-      <input id="actual-start" type="time" required={!!value} value={time.start}
-        onChange={e => change({ ...time, start: e.target.value })} />
-      <input id="actual-end" type="time" required={!!value} value={time.end}
-        onChange={e => change({ ...time, end: e.target.value })} />
+      <TimePicker id="actual-start" label="实际开始时间" value={time.start}
+        onChange={start => change({ ...time, start })} />
+      <TimePicker id="actual-end" label="实际完成时间" value={time.end}
+        onChange={end => change({ ...time, end })} />
     </div>
     <div className="time-result">
       <span aria-live="polite" className={error ? 'danger' : ''}>{hint}</span>
