@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
+import { DeferralHistory } from './Deferral'
 import { GoalSymbol } from './GoalIcon'
 import { ProgressRing } from './Calendar'
 import { Dialog } from './Dialog'
 import type { Planner } from './goals'
-import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, taskMinutes, weekdays, type View } from './planner'
+import { addDays, dayNumber, duration, isOverdue, monthNumber, monthStart, monthTitle, taskMinutes, weekdays, type View } from './planner'
 import { report, type Group } from './report'
 
-type CategoryGroups = ReturnType<typeof report>['byCategory']
+type Report = ReturnType<typeof report>
 
 type Props = {
   data: Planner
@@ -20,6 +21,8 @@ type Props = {
 
 const shortDate = (date: string) => monthNumber(date) + '/' + dayNumber(date)
 const compactTime = (value: number) => duration(value).replaceAll(' ', '')
+const variance = (minutes: number) => minutes === 0 ? '与预计一致' :
+  (minutes > 0 ? '多用 ' : '少用 ') + compactTime(Math.abs(minutes))
 
 type ChartProps = { items: Group[]; select: (id: string) => void }
 
@@ -53,8 +56,14 @@ function DailyChart({ items, select, today }: ChartProps & { today: string }) {
   </section>
 }
 
-function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: string) => void }) {
-  const [byTime, setByTime] = useState(false)
+function CategoryChart({ items, select, completedOnly, toggle, byTime, setByTime }: {
+  items: Report['byCategory']
+  select: (id: string) => void
+  completedOnly: boolean
+  toggle: () => void
+  byTime: boolean
+  setByTime: (byTime: boolean) => void
+}) {
   const [hover, setHover] = useState('')
   const values = items.map(g => byTime ? g.minutes : g.total)
   const total = values.reduce((sum, n) => sum + n, 0)
@@ -63,11 +72,15 @@ function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: 
   const hours = byTime && total >= 60
   const amount = hours ? +(total / 60).toFixed(1) : total
   const unit = !byTime ? '项任务' : hours ? '小时' : '分钟'
+  const empty = items.some(g => g.total) ? '未估时' : '暂无完成'
   return <section className="stat-chart">
-    <div className="stat-heading"><h3>分类分布</h3>
+    <div className="stat-heading stat-category-heading"><h3>分类分布</h3>
+      <button className="board-switch" role="switch" aria-checked={completedOnly} onClick={toggle}>
+        <i />仅已完成
+      </button>
       <div className="view-switch">
-        <button aria-pressed={!byTime} onClick={() => setByTime(false)}>任务数</button>
         <button aria-pressed={byTime} onClick={() => setByTime(true)}>用时</button>
+        <button aria-pressed={!byTime} onClick={() => setByTime(false)}>任务数</button>
       </div>
     </div>
     <div className="stat-distribution">
@@ -84,7 +97,7 @@ function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: 
           })}
         </svg>
         <div><b>{focus >= 0 ? Math.round(shares[focus]) + '%' : amount || '—'}</b>
-          <span>{focus >= 0 ? items[focus].title : total ? unit : '未估时'}</span></div>
+          <span>{focus >= 0 ? items[focus].title : total ? unit : empty}</span></div>
       </div>
       <div className="stat-categories">
         {items.map((g, i) => <button className={g.tone} title={g.title} key={g.id} disabled={!g.total} onClick={() => select(g.id)}
@@ -97,19 +110,62 @@ function CategoryChart({ items, select }: { items: CategoryGroups; select: (id: 
   </section>
 }
 
-function TaskBreakdown({ item, categories, close, openDay }: { item: Group; categories: CategoryGroups } & Pick<Props, 'close' | 'openDay'>) {
+function DeferralSummary({ deferrals, categories, today }: Pick<Report, 'deferrals' | 'categories'> & { today: string }) {
+  const [expanded, setExpanded] = useState('')
+  const [showAll, setShowAll] = useState(false)
+  const { rows, count, done } = deferrals
+  return <section className="stat-deferrals">
+    <div className="stat-heading">
+      <h3>推迟统计</h3>
+      {count ? <span>{rows.length} 项任务 · 共推迟 <b>{count}</b> 次 · 目前已完成 {done} 项</span>
+        : <span>本期没有推迟记录</span>}
+    </div>
+    {count > 0 && <p>按推迟前的安排日期统计，点击任务查看完整记录。</p>}
+    {(showAll ? rows : rows.slice(0, 3)).map(({ task, from, count, total, stops }) => {
+      const category = categories.find(c => c.id === task.category)
+      const open = expanded === task.id
+      const status = task.done ? '已完成' : !task.date ? '待安排' : isOverdue(task, today) ? '已过期' : '待完成'
+      const crossYear = task.date && task.date.slice(0, 4) !== from.slice(0, 4)
+      return <div key={task.id}>
+        <button className={'stat-deferred ' + category?.tone} aria-expanded={open} onClick={() => setExpanded(open ? '' : task.id)}>
+          <strong title={task.title}><i title={category?.label} />{task.title}</strong>
+          <span className="stat-route">{shortDate(from)}<ArrowRight />
+            {!task.date ? '任务池' : crossYear ? task.date.slice(2).replaceAll('-', '/') : shortDate(task.date)}</span>
+          <b>{count} 次</b>
+          <span className={task.done ? 'finished' : ''}>{status}</span><ChevronDown />
+        </button>
+        {open && <DeferralHistory stops={stops} categories={categories} label={'累计推迟 ' + total + ' 次'} />}
+      </div>
+    })}
+    {rows.length > 3 && <button className="stat-more" aria-expanded={showAll}
+      onClick={() => { setShowAll(!showAll); setExpanded('') }}>
+      {showAll ? '收起' : '查看全部 ' + rows.length + ' 项'}<ChevronDown />
+    </button>}
+  </section>
+}
+
+function TaskBreakdown({ item, categories, close, openDay, mode }: {
+  item: Group
+  categories: Report['categories']
+  mode: 'all' | 'completed' | 'compare'
+} & Pick<Props, 'close' | 'openDay'>) {
   const [status, setStatus] = useState('全部')
   const shown = item.tasks.filter(t => status === '全部' || t.done === (status === '已完成'))
   return <Dialog title={item.title} close={close}>
     <div className="stat-breakdown">
-      <div className="view-switch">
+      {mode === 'all' ? <div className="view-switch">
         {['全部', '已完成', '待完成'].map((s, i) =>
           <button key={s} aria-pressed={s === status} onClick={() => setStatus(s)}>{s} {[item.total, item.done, item.total - item.done][i]}</button>)}
-      </div>
+      </div> : <p className="stat-subtitle">已完成 {item.total} 项 · {mode === 'compare'
+        ? '仅含同时记录预计和实际用时的任务' : compactTime(item.minutes) || '未估时'}</p>}
       {shown.map(t => <button key={t.id} className={categories.find(c => c.id === t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
         <span>{shortDate(t.date)}</span>
         <i aria-label={t.done ? '已完成' : '待完成'}>{t.done && <Check />}</i>
-        <strong>{t.title}</strong><span>{t.actual ? '实际 ' : t.minutes ? '预计 ' : ''}{compactTime(taskMinutes(t)) || '未估时'}</span><ArrowUpRight />
+        <strong>{t.title}</strong>
+        {mode === 'compare' ? <span className="stat-difference">{variance(taskMinutes(t) - t.minutes)}
+          <small>预计 {compactTime(t.minutes)} · 实际 {compactTime(taskMinutes(t))}</small></span>
+          : <span>{t.actual ? '实际 ' : t.minutes ? '预计 ' : ''}{compactTime(taskMinutes(t)) || '未估时'}</span>}
+        <ArrowUpRight />
       </button>)}
       {!shown.length && <p className="empty">暂无{status}任务</p>}
     </div>
@@ -120,8 +176,12 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
   const [date, setDate] = useState(cursor)
   const [weekly, setWeekly] = useState(view === 'week')
   const [selected, select] = useState('')
-  const { dates, all, days, active, byCategory, byGoal, missing, recorded } = report(data, date, weekly)
-  const current = [all, ...days, ...byCategory, ...byGoal].find(g => g.id === selected)
+  const [completedOnly, setCompletedOnly] = useState(true)
+  const [byTime, setByTime] = useState(true)
+  const { dates, all, days, active, categories, byCategory, byGoal, missing, recorded, deferrals, comparison } =
+    report(data, date, weekly, completedOnly)
+  const category = byCategory.find(g => g.id === selected)
+  const current = category ?? [all, ...days, ...byGoal, comparison].find(g => g.id === selected)
   const shift = (step: number) => setDate(weekly ? addDays(date, 7 * step) : monthStart(date, step))
   const range = weekly ? dates[0].slice(0, 4) + '年 ' + shortDate(dates[0]) + ' – ' + shortDate(dates[6]) : monthTitle(date)
 
@@ -151,21 +211,31 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
           </div>
           <div className="stat-charts">
             <DailyChart items={days} select={select} today={today} />
-            <CategoryChart items={byCategory} select={select} />
+            <CategoryChart items={byCategory} select={select} completedOnly={completedOnly} toggle={() => setCompletedOnly(!completedOnly)}
+              byTime={byTime} setByTime={setByTime} />
           </div>
-          {!!byGoal.length && <section className="stat-goals">
-            <div className="stat-heading"><h3>目标关联任务</h3><span>完成 / 安排</span><span>用时</span></div>
-            {byGoal.map(g => <button key={g.id} onClick={() => select(g.id)}>
-              <strong><GoalSymbol icon={g.icon} /><span>{g.title}</span></strong>
-              <span className="stat-ratio"><i><i style={{ width: g.percent + '%' }} /></i>{g.done} / {g.total} 项</span>
-              <span>{compactTime(g.minutes) || '未估时'}</span><ChevronRight />
-            </button>)}
-          </section>}
-          <p className="stat-note">按安排日期统计，不含任务池。{recorded} 项已记录实际用时，其余按预计用时计算{missing ? '，其中 ' + missing + ' 项未估时' : ''}。</p>
-        </> : <div className="stat-empty"><CalendarDays /><h3>这{weekly ? '周' : '个月'}还没有安排</h3>
-          <p>把任务排到日历上，就能在这里看到统计。</p></div>}
+          {comparison.total > 0 && <button className="stat-comparison" onClick={() => select(comparison.id)}>
+            <strong>预计与实际</strong>
+            <span>{comparison.total} 项任务 · 预计 {compactTime(comparison.estimate)} · 实际 {compactTime(comparison.minutes)}</span>
+            <b>{variance(comparison.minutes - comparison.estimate)}</b><ChevronRight />
+          </button>}
+        </> : deferrals.count > 0 ? <p className="stat-subtitle">本期的任务都已推迟，暂无其他安排。</p>
+          : <div className="stat-empty"><CalendarDays /><h3>这{weekly ? '周' : '个月'}还没有安排</h3>
+            <p>把任务排到日历上，就能在这里看到统计。</p></div>}
+        {(all.total > 0 || deferrals.count > 0) &&
+          <DeferralSummary key={range} deferrals={deferrals} categories={categories} today={today} />}
+        {!!byGoal.length && <section className="stat-goals">
+          <div className="stat-heading"><h3>目标关联任务</h3><span>完成 / 安排</span><span>用时</span></div>
+          {byGoal.map(g => <button key={g.id} onClick={() => select(g.id)}>
+            <strong><GoalSymbol icon={g.icon} /><span>{g.title}</span></strong>
+            <span className="stat-ratio"><i><i style={{ width: g.percent + '%' }} /></i>{g.done} / {g.total} 项</span>
+            <span>{compactTime(g.minutes) || '未估时'}</span><ChevronRight />
+          </button>)}
+        </section>}
+        {all.total > 0 && <p className="stat-note">完成率和用时按当前安排日期统计，不含任务池。{recorded} 项已记录实际用时，其余按预计用时计算{missing ? '，其中 ' + missing + ' 项未估时' : ''}。</p>}
       </div>
     </Dialog>
-    {current && <TaskBreakdown categories={byCategory} item={current} close={() => select('')} openDay={openDay} />}
+    {current && <TaskBreakdown categories={categories} item={current} close={() => select('')} openDay={openDay}
+      mode={current === comparison ? 'compare' : category && completedOnly ? 'completed' : 'all'} />}
   </>
 }

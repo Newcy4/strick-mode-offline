@@ -19,11 +19,20 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
 .stat-summary strong svg { color: var(--accent); }
 .stat-summary>div { border-left: 1px solid var(--track); padding-left: 4%; }
 .stat-charts { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin: 18px 0; }
-.stat-chart,.stat-goals { min-width: 0; border: 1px solid var(--line); border-radius: 14px; padding: 15px 18px; }
+.stat-chart,.stat-goals,.stat-deferrals { min-width: 0; border: 1px solid var(--line); border-radius: 14px; padding: 15px 18px; }
 .stat-heading { min-height: 30px; justify-content: space-between; gap: 5px; color: #67746f; font-size: 12px; }
 .stat-heading h3 { color: #242b29; font-size: 15px; }
 .stat-heading .view-switch { padding: 3px; border-radius: 8px; }
 .stat-heading button { height: 24px; font-size: 12px; padding-inline: 9px; border-radius: 6px; }
+.stat-category-heading { flex-wrap: wrap; }
+.stat-category-heading .board-switch {
+  width: auto; margin: 0 0 0 auto; padding: 0 5px; border: 0; gap: 5px; white-space: nowrap;
+}
+.stat-category-heading .board-switch i { width: 28px; padding: 2px; }
+.stat-category-heading .board-switch i::before { width: 12px; height: 12px; }
+.stat-category-heading .board-switch[aria-checked=true] i::before { transform: translateX(12px); }
+.stat-category-heading .view-switch { margin-left: 0; }
+.stat-category-heading .view-switch button { padding-inline: 7px; }
 .stat-legend { gap: 5px; }
 .stat-legend i,.stat-categories i { width: 9px; height: 9px; border-radius: 3px; background: var(--meter); }
 .stat-legend i+i { background: var(--pending); margin-left: 8px; }
@@ -47,7 +56,8 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
 .stat-donut svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 12; }
 .stat-donut circle { transition: opacity .16s; }
 .stat-donut b { display: block; font-size: 24px; letter-spacing: -.6px; }
-.stat-donut span { font-size: 12px; line-height: 22px; color: #67746f; }
+.stat-donut div { min-width: 0; max-width: 72%; }
+.stat-donut span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 22px; color: #67746f; }
 .stat-categories { flex: 1; min-width: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
 .stat-categories span { overflow: hidden; text-overflow: ellipsis; }
 .stat-categories button { width: 100%; height: 34px; font-size: 13px; gap: 7px; padding: 0 3px 0 7px; }
@@ -55,6 +65,38 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
 .stat-categories i { background: var(--dot); border-radius: 50%; }
 .stat-categories b { margin-left: auto; font-weight: 550; }
 .stat-categories svg,.stat-goals button>svg,.stat-breakdown>button>svg { color: #93a099; width: 14px; }
+.stat-comparison {
+  display: flex; width: 100%; gap: 12px; margin: -4px 0 14px; padding: 12px 18px;
+  font-size: 13px; color: var(--caption); background: var(--pale); border-radius: 12px;
+}
+.stat-comparison:hover { background: var(--wash); }
+.stat-comparison strong { color: var(--heading); font-size: 14px; }
+.stat-comparison span { white-space: normal; text-align: left; }
+.stat-comparison b { margin-left: auto; color: var(--accent); }
+.stat-subtitle { color: #67746f; margin-bottom: 12px; font-size: 13px; }
+.stat-difference { text-align: right; color: var(--accent); }
+.stat-difference small { display: block; margin-top: 3px; font-size: 11px; color: #67746f; }
+.stat-deferrals { margin-bottom: 14px; padding-block: 10px; }
+.stat-deferrals .stat-heading { flex-wrap: wrap; }
+.stat-deferrals p { margin: 1px 0 6px; color: var(--muted); font-size: 12px; }
+.stat-deferrals b { color: var(--accent); }
+.stat-deferred {
+  display: grid; grid-template-columns: minmax(0,1fr) 26% 54px 68px 16px; gap: 10px;
+  width: calc(100% + 16px); margin-inline: -8px; padding: 10px 8px; color: #67746f; font-size: 13px; text-align: right;
+}
+.stat-deferred:hover,.stat-more:hover { background: var(--soft); }
+.stat-deferred strong {
+  text-align: left; color: #283830; font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis;
+}
+.stat-deferred i { display: inline-block; margin-right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+.stat-route { display: flex; align-items: center; gap: 7px; }
+.stat-deferrals svg { width: 14px; }
+.stat-deferred svg { color: #93a099; }
+.stat-deferred b { justify-self: end; border-radius: 6px; background: var(--wash); padding: 2px 8px; font-size: 12px; }
+.stat-deferred .finished { color: var(--accent); }
+.stat-more { width: 100%; height: 29px; color: var(--accent); font-size: 12px; }
+.stat-deferrals [aria-expanded=true]>svg { transform: rotate(180deg); }
+.stat-deferrals .deferral-history { margin: 0 0 4px; }
 .stat-goals { padding-block: 12px 9px; }
 .stat-goals .stat-heading,.stat-goals button {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 24% 16px; gap: 10px; text-align: right;
@@ -117,6 +159,15 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
   .stat-goals strong { font-size: 13px; gap: 4px; }
   .stat-goals button>svg,.stat-ratio>i { display: none; }
   .stat-ratio { justify-content: end; }
+  .stat-comparison { display: grid; grid-template-columns: 1fr auto 16px; gap: 6px; padding: 12px; margin-top: 0; }
+  .stat-comparison span { grid-area: 2 / 1 / 3 / -1; font-size: 12px; }
+  .stat-comparison strong { text-align: left; }
+  .stat-deferrals { padding: 10px 12px; }
+  .stat-deferred { grid-template-columns: minmax(0,1fr) auto 16px; gap: 4px 7px; font-size: 12px; }
+  .stat-route { grid-area: 2 / 1; margin-left: 18px; }
+  .stat-deferred>svg { grid-area: 1 / 3 / 3; }
+  .stat-breakdown>button:has(.stat-difference) { grid-template-columns: 36px 15px minmax(0,1fr) 14px; }
+  .stat-difference { grid-area: 2 / 1 / 3 / -1; display: flex; align-items: baseline; justify-content: space-between; white-space: normal; }
 }
 @media (max-width: 400px) {
   .dialog-inner:has(>.statistics) { padding: 12px; }
@@ -125,6 +176,8 @@ dialog:has(.statistics) { width: min(884px, 94vw); }
   .stat-summary { gap: 10px; }
   .stat-summary strong { gap: 4px; }
   .stat-goals button>span:last-of-type { white-space: normal; font-size: 11px; }
+  .stat-category-heading { gap: 3px; }
+  .stat-category-heading .board-switch,.stat-category-heading .view-switch button { padding-inline: 3px; }
 }
 @media (max-width: 360px) {
   .filters .stats-button { padding-inline: 3px; }

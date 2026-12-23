@@ -71,7 +71,11 @@ export function DeferralBadge({ stops }: { stops: Task[] }) {
   </span>
 }
 
-export function DeferralHistory({ stops, categories }: { stops: Task[]; categories: CategoryOption[] }) {
+export function DeferralHistory({ stops, categories, label = '推迟记录' }: {
+  stops: Task[]
+  categories: CategoryOption[]
+  label?: string
+}) {
   const [expanded, setExpanded] = useState(false)
   const [preview, setPreview] = useState<DeferTarget>()
   const panel = useRef<HTMLDivElement>(null)
@@ -113,7 +117,7 @@ export function DeferralHistory({ stops, categories }: { stops: Task[]; categori
   }, [preview])
 
   return <section className="deferral-history" aria-label="推迟记录">
-    <strong><History />推迟记录</strong>
+    <strong><History />{label}</strong>
     <ol>
       {shown.map((task, i) => <li key={task?.id ?? 'expand'}>
         {i > 0 && <ArrowRight aria-hidden="true" />}
