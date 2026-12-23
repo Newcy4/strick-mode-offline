@@ -18,6 +18,21 @@ export function pruneTrash(data: Planner, now = Date.now()): Planner {
   return { ...data, trash: data.trash.filter(item => expiresAt(item) > now) }
 }
 
+// Undo uses full board snapshots. Keep edits made since the last deletion,
+// stopping before any snapshot that could bring a purged task back.
+export function historyAfterEmpty(history: Planner[], items: DeletedTask[]): Planner[] {
+  const removed = new Set(items.map(item => item.id))
+  const kept: Planner[] = []
+  for (let i = history.length - 1; i >= 0; i--) {
+    const snapshot = history[i]
+    const before = snapshot.trash ?? []
+    const trash = before.filter(item => !removed.has(item.id))
+    if (before.length - trash.length !== removed.size) break
+    kept.push({ ...snapshot, trash })
+  }
+  return kept.reverse()
+}
+
 export function recycle(data: Planner, taskId: string, now = Date.now()): Planner {
   const index = data.tasks.findIndex(t => t.id === taskId)
   if (index < 0) return data

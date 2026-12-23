@@ -24,7 +24,7 @@ import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
 import { occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { RecycleBin } from './RecycleBin'
-import { pruneTrash, recover, recycle } from './trash'
+import { historyAfterEmpty, pruneTrash, recover, recycle } from './trash'
 import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
@@ -232,6 +232,17 @@ function App() {
     if (previous.done) setHideDone(false)
     if (date) setDrawer(false)
     showDestination(date)
+  }
+  function emptyTrash() {
+    if (!canPersist.current || !stored.trash?.length) return false
+    const next = { ...stored, trash: [] }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch { return false }
+    history.current = historyAfterEmpty(history.current, stored.trash)
+    setNotice(undefined)
+    setData(next)
+    return true
   }
   function restoreDeleted(id: string) {
     const result = recover(data, id)
@@ -526,7 +537,7 @@ function App() {
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       remove={() => remove(editing)} />}
     {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
-      close={() => setBinOpen(false)} restore={restoreDeleted} />}
+      close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <ThemePicker {...appearance} />
       <button className="board-switch" role="switch" aria-checked={order.pendingFirst} aria-label="优先显示未完成"
