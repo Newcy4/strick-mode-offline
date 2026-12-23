@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, ChartColumn, ChevronLeft, ChevronRight,
   Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
-  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, StickyNote, Tag, Target, Undo2, X,
+  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Undo2, X,
 } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
+import { NotePreview } from './NotePreview'
 import {
   addDays, dateKey, dayNumber, type ActualTime,
   monthNumber, monthOf, monthStart, monthTitle, move, weekday, weekdays, weekOf,
@@ -284,6 +285,7 @@ function App() {
     const goal = goals.find(g => g.id === t.goalId)
     const compact = mode === 'month'
     const inPool = mode === 'pool'
+    const hasNote = !compact && !inPool && !!t.notes?.trim()
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
       <article data-task={t.id} data-group={order.pendingFirst ? Number(t.done) : undefined}
@@ -298,11 +300,11 @@ function App() {
         </div>}
         {!compact && <TaskDuration task={t} />}
         {inPool && t.repeat && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
-        {!compact && (goal || (!inPool && t.repeat) || (!inPool && t.notes)) && <div className="card-marks">
+        {!compact && (goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
           {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
             onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
           {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
-          {!inPool && t.notes && !t.repeat && <StickyNote />}
+          {hasNote && <NotePreview notes={t.notes} />}
         </div>}
         {!inPool && <TaskTick task={t} toggle={toggle} record={recordTime} />}
       </article>

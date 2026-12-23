@@ -469,6 +469,32 @@ dialog:has(.goals) { width: min(510px,94vw); }
 .dialog-inner header .primary { margin-left: auto; padding: 0 12px; height: 34px; font-size: 13px; }
 .card-marks button { padding: 4px; margin: -4px; }
 .card-marks button:hover { background: #ffffffaf; }
+@container (max-width: 120px) {
+  .day:has(.card-marks>:nth-child(3)) .duration>svg { display: none; }
+}
+@container (max-width: 102px) {
+  .day:has(.card-marks>:nth-child(3)) .duration { grid-area: 3 / 1 / 4 / -1; }
+  .day .card-marks:has(>:nth-child(3)) { grid-area: 4 / 1 / 5 / -1; }
+}
+.note-trigger { display: flex; }
+/* Transparent padding bridges the gap so the pointer can reach a long note. */
+.note-preview {
+  position: fixed; inset: auto; margin: 0; padding: 7px 0 0; width: min(280px, 100vw - 16px);
+  border: 0; background: transparent; overflow: visible; cursor: default;
+}
+.note-preview.above { padding: 0 0 7px; }
+.note-preview textarea {
+  display: block; min-height: 0; resize: none; padding: 10px 13px; border: 0; border-radius: 10px;
+  background: white; color: #313b36; font: inherit; font-size: 13px; line-height: 1.65;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 24px #17262021; overflow-wrap: anywhere;
+  user-select: text; -webkit-user-select: text; overscroll-behavior: contain; scrollbar-width: thin;
+}
+.note-preview textarea:focus { outline: none; }
+.note-preview textarea:focus-visible { box-shadow: 0 0 0 1px var(--outline), 0 6px 24px #17262021; }
+@media (prefers-reduced-motion: no-preference) {
+  .note-preview:popover-open { animation: note-in .13s ease-out; }
+  @keyframes note-in { from { opacity: 0; } }
+}
 .quick-progress { display: flex; justify-content: space-between; align-items: center; margin: 0 16px 8px; font-size: 13px; }
 .quick-progress button { padding: 6px 10px; background: var(--wash); color: var(--accent); }
 .quick-progress button:hover { background: var(--banner); }
