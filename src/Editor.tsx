@@ -153,12 +153,6 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>
         <button type="button" aria-pressed={start === addDays(monday, 7)} onClick={() => setStart(addDays(monday, 7))}>下一周开始</button>
       </div>}
-      {repeating && <div className="repeat-start repeat-stop">
-        <label>停止重复日期<DatePicker label="停止重复日期" value={stopOn} min={minStop} onChange={setStopOn} /></label>
-        {stopOn && <button type="button" className="icon" aria-label="清除停止重复日期" onClick={() => setStopOn('')}><X /></button>}
-        {invalidStop ? <p role="alert">请选择 {minStop} 或之后的日期。</p> :
-          <p>{!stopOn ? '选填，留空则持续重复。' : pattern === 'count' ? '当天起不再发放新一周的任务，已发放的保留。' : '从当天起不再生成任务。'}</p>}
-      </div>}
       <div className="planned-start">
         <label htmlFor="planned-start"><Clock3 />预计开始时间 <small>选填</small></label>
         <TimePicker id="planned-start" label="预计开始时间" value={task.plannedStart ?? ''}
@@ -172,6 +166,15 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
           <input aria-label="预计用时" type="number" placeholder="不限" min="0" max="1440" value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
         </div>
       </div>
+      {repeating && <div className="repeat-stop">
+        <div className="planned-start">
+          <label htmlFor="repeat-stop"><CalendarDays />停止重复日期 <small>选填</small></label>
+          <DatePicker id="repeat-stop" label="停止重复日期" value={stopOn} min={minStop} onChange={setStopOn} />
+          {stopOn && <button type="button" className="icon" aria-label="清除停止重复日期" onClick={() => setStopOn('')}><X /></button>}
+        </div>
+        {invalidStop ? <p role="alert">请选择 {minStop} 或之后的日期。</p> :
+          stopOn && <p>{pattern === 'count' ? '当天起不再发放新一周的任务，已发放的保留。' : '从当天起不再生成任务。'}</p>}
+      </div>}
       {task.done && !repeating && <div className="editor-actual">
         <ActualTimeFields value={task.actual}
           change={time => update({ actual: time.start || time.end || time.nextDay ? time : undefined })}
