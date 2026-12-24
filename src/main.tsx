@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, ChartColumn, ChevronLeft, ChevronRight,
-  Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, Menu,
+  Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, LockKeyhole, Menu,
   PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Trash2, Undo2, X,
 } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
-  activeTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime,
+  latestTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime, type PlanChange,
   monthNumber, monthOf, monthStart, monthTitle, move, priorCards, priorityNames, successors, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
@@ -77,14 +77,15 @@ function App() {
   const { tasks, goals } = data
   const byId = new Map(tasks.map(t => [t.id, t]))
   const nextById = successors(tasks)
-  const active = activeTasks(tasks, nextById)
+  const latest = latestTasks(tasks, nextById)
+  const active = latest.filter(t => !t.cancellation)
   const stops = (t: Task) => [...priorCards(t, byId), t]
   const isInPeriod = (date: string) => daily ? date === cursor : weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
   const period = week.includes(today) ? '本周' : '该周'
   const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
     (!hideDone || !t.done || finishing.some(item => item.id === t.id)))
-  const pool = stackPool(scopedPool(active, cursor))
-  const demoCount = active.filter(t => t.demo).length
+  const pool = stackPool(scopedPool(latest, cursor))
+  const demoCount = latest.filter(t => t.demo).length
   const notify = (text: string, undo = true) => setNotice({ text, undo })
 
   useEffect(() => {
@@ -114,7 +115,8 @@ function App() {
         setEditing(current => {
           if (!current?.id) return current
           const latest = data.tasks.find(t => t.id === current.id)
-          return latest?.previousId === current.previousId && latest?.date === current.date ? current : undefined
+          return latest?.previousId === current.previousId && latest?.date === current.date &&
+            latest?.cancellation?.at === current.cancellation?.at ? current : undefined
         })
         setData(data)
         history.current = []
@@ -267,16 +269,29 @@ function App() {
     else if (task.repeat && !task.previousId && task.repeat.week !== week[0]) navigate(task.repeat.week)
     showDestination(task.date)
   }
-  function defer(date: string) {
-    if (!deferring) return
-    const { task } = deferring
-    const before = date ? forDay(tasks, date)[0]?.id : pool[0]?.task.id
-    const next = move(tasks, task.id, date, today, { before })
-    commit({ ...data, tasks: next }, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
+  function changePlan(task: Task, change: PlanChange) {
+    if (task.done || task.cancellation || nextById.has(task.id)) return
+    closeEditor()
     setDeferring(undefined)
+    setGoalPanel(undefined)
+    if (category !== 'all' && task.category !== category) setCategory('all')
+    if (change.kind === 'cancel') {
+      const cancellation = { at: Date.now(), reason: change.reason.trim() }
+      commit({ ...data, tasks: tasks.map(t => t.id === task.id ? occurrence(task, { cancellation }) : t) }, '任务已取消，可在卡片中恢复')
+      return
+    }
+    const { date } = change
+    const before = date ? forDay(tasks, date)[0]?.id : pool[0]?.task.id
+    const next = move(tasks, task.id, date, today, { before, edited: task, deferReason: change.reason })
+    if (next === tasks) return
+    commit({ ...data, tasks: next }, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
     setDetail('')
-    if (date && category !== 'all' && task.category !== category) setCategory('all')
+    if (date) setDrawer(false)
     showDestination(date)
+  }
+  function restorePlan(task: Task) {
+    closeEditor()
+    commit({ ...data, tasks: tasks.map(t => t.id === task.id ? { ...t, cancellation: undefined } : t) }, '已删除取消记录，任务已恢复')
   }
   function showDestination(date: string) {
     if (date) {
@@ -295,6 +310,7 @@ function App() {
     return items.sort((a, b) => rank(a) - rank(b))
   }
   function changeCompletion(task: Task, done: boolean, actual?: ActualTime) {
+    if (byId.get(task.id)?.cancellation) return
     if (task.done !== done) animateCompletion(task)
     let message = '已完成「' + task.title + '」'
     if (!done) message = task.actual ? '已取消完成并清除实际时间' : '已标记为未完成'
@@ -320,6 +336,7 @@ function App() {
     }
   }
   const { drag, start } = useDrag<Task>((task, { date, before, zone: zoneName, minute }, gesture) => {
+    if (byId.get(task.id)?.cancellation) return
     if (!canSchedule(task, date, today)) {
       notify('已推迟的任务不能移到今天之前', false)
       return
@@ -397,6 +414,14 @@ function App() {
   function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail', copies = 1) {
     const { tone, label } = categoryFor(t.category)
     const next = nextById.get(t.id)
+    if (t.cancellation) return <div className="slot" key={t.id}>
+      {line(mode + t.date, t.id)}
+      <button className={'card cancelled-card ' + mode} data-task={t.id} aria-label={t.title + '，已取消，查看取消记录'}
+        title={t.cancellation.reason || '查看取消记录'} onClick={() => setEditing(t)}>
+        <LockKeyhole /><span className="card-title">{t.title}</span>
+        {mode !== 'month' && <small>已取消 · {label}</small>}
+      </button>
+    </div>
     if (next && mode !== 'pool') return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
       <LockedCard task={t} next={next} mode={mode} tone={tone} />
@@ -560,7 +585,8 @@ function App() {
     </Dialog>}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
       repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
-    {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)} save={defer} />}
+    {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)}
+      save={change => changePlan(deferring.task, change)} />}
     {recording && <TimePopover target={recording} close={() => setRecording(undefined)} save={actual => {
       changeCompletion(recording.task, true, actual)
       setRecording(undefined)
@@ -570,7 +596,7 @@ function App() {
     {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
       saveCategories={next => commit(next, '已更新分类')}
       newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
-      remove={() => remove(editing)} />}
+      changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
     {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
       close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
@@ -591,7 +617,8 @@ function App() {
         {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
         <p>日视图里，把任务拖到时间轴安排开始时间，拉伸底边调整用时。点空白处或拖出一段时间可新建任务。触屏先长按半秒。</p>
-        <p>推迟后可在今天、未来日期和任务池之间调整。只有再次过期且未完成，改期时才会新增推迟记录。删除最新安排可恢复上一步。</p>
+        <p>打开未完成任务，点「计划有变」可提前推迟或取消，并记录原因。点灰色卡片删除取消记录即可恢复。</p>
+        <p>拖动未过期的任务只调整日期。过期后改到今天、未来或任务池，会新增推迟记录。删除最新安排可恢复上一步。</p>
         <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
         <p className="mobile">长按卡片分类或任务池的六点手柄约半秒，看到卡片浮起后再拖动。拖到左上角可放回任务池。直接滑动卡片可以滚动看板。</p>
         <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>

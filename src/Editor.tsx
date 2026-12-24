@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { CalendarDays, Check, Clock3, Copy, Inbox, Trash2, Plus, Settings, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, Check, Clock3, Copy, Inbox, LockKeyhole, Trash2, Plus, Settings, X } from 'lucide-react'
 import { DatePicker } from './components/DatePicker'
 import { TimePicker } from './components/TimePicker'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions } from './categories'
 import { CategorySettings } from './CategorySettings'
-import { addDays, canSchedule, elapsed, weekday, weekOf, type Task } from './planner'
+import { addDays, canSchedule, elapsed, weekday, weekOf, type PlanChange, type Task } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
-import { DeferralHistory } from './Deferral'
+import { DeferPopover, DeferralHistory, operationTime } from './Deferral'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
 import { PriorityPicker } from './Priority'
@@ -28,10 +28,12 @@ type EditorProps = {
   today: string
   close: () => void
   save: (task: Task) => void
+  changePlan: (task: Task, change: PlanChange) => void
+  restorePlan: () => void
   remove: () => void
 }
 
-export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, stops, today, close, save, remove }: EditorProps) {
+export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, stops, today, close, save, changePlan, restorePlan, remove }: EditorProps) {
   const { goals } = data
   const categories = categoryOptions(data)
   const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
@@ -53,10 +55,33 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const repeating = pattern !== 'once'
   const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
   const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
-  const canSave = !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
+  const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= 1440
+  const canSave = validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
   const [creating, setCreating] = useState(false)
+  const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
-  const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close}>
+  const history = task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />
+  if (task.cancellation) return <Dialog title="编辑任务" close={close}>
+    {history}
+    <section className="cancel-record" aria-label="取消记录">
+      <h3>{task.title}</h3>
+      <small>{task.date || '任务池'} · {categories.find(c => c.id === category)?.label}{goal && ' · ' + goal.title}</small>
+      <div>
+        <strong><LockKeyhole />已取消</strong>
+        <time>{operationTime(task.cancellation.at)}</time>
+        <p>原因 · {task.cancellation.reason || '未填写'}</p>
+      </div>
+      {task.notes && <p>{task.notes}</p>}
+      <footer>
+        <small>删除记录后可重新编辑和安排</small>
+        <button className="primary" onClick={restorePlan}><Trash2 />删除取消记录</button>
+      </footer>
+    </section>
+  </Dialog>
+  const planButton = task.id && !repeating && !task.done &&
+    <button className="plan-button" type="button" aria-haspopup="dialog" disabled={!canSave}
+      onClick={e => setPlanAnchor(e.currentTarget)}><CalendarClock />计划有变</button>
+  const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close} action={planButton}>
     <form className="task-form" onSubmit={e => {
       e.preventDefault()
       const title = task.title.trim()
@@ -72,7 +97,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         template: { title, category, priority, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
-      {task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />}
+      {history}
       <TaskNameInput value={task.title} today={today} categories={categories} source={!task.id && !previous ? data : undefined}
         change={title => update({ title })}
         reuse={({ title, category, priority, plannedStart, minutes, goalId, notes }) => {
@@ -159,7 +184,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       <footer>
         {task.id && !repeating && <>
           <button type="button" aria-label="删除任务" title={task.previousId ? '删除本次安排，恢复上一步' : '删除任务'} className="icon danger" onClick={remove}><Trash2 /></button>
-          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, previousId: undefined })}><Copy /></button>
+          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, previousId: undefined, deferral: undefined })}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
         <button type="submit" className="primary" disabled={!canSave}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>
@@ -173,6 +198,9 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   </Dialog>
   return <>
     {editor}
+    {planAnchor && <DeferPopover draftDate={task.date} target={{ anchor: planAnchor, task: { ...task, date: initial.date } }}
+      today={today} close={() => setPlanAnchor(undefined)}
+      save={change => changePlan({ ...task, date: initial.date, title: task.title.trim(), category, demo: false }, change)} />}
     {categoryDialog && <CategorySettings mode={categoryDialog} data={data} selected={category}
       reorder={categoryOrder => saveCategories({ ...data, categoryOrder })}
       close={() => setCategoryDialog(undefined)} save={(next, selected) => {

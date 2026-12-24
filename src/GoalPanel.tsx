@@ -83,7 +83,7 @@ function LinkTasks({ cursor, goal, tasks, close, apply }: {
 }) {
   const monday = weekOf(cursor)[0]
   const locked = successors(tasks)
-  const inScope = (t: Task) => !locked.has(t.id) && inRepeatWeek(t, monday)
+  const inScope = (t: Task) => !t.cancellation && !locked.has(t.id) && inRepeatWeek(t, monday)
   const available = tasks.filter(t => inScope(t) && (!t.goalId || t.goalId === goal.id))
   const [selected, setSelected] = useState(() => new Set(available.filter(t => t.goalId === goal.id).map(t => t.id)))
   const [query, setQuery] = useState('')

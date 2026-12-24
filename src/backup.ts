@@ -1,6 +1,6 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
-import { addDays, elapsed, expandHistory, isTime, validPriority, weekday, type Task } from './planner'
+import { addDays, elapsed, expandHistory, isTime, validPlanRecords, validPriority, weekday, type Task } from './planner'
 import { applies, count, type WeeklyRule } from './repeats'
 import { pruneTrash } from './trash'
 
@@ -95,6 +95,7 @@ export function parseBackup(source: string): Planner {
     template(rule.template, where)
     check(!('actual' in rule.template), where + '的模板不能包含实际用时。')
     check(!('deferredFrom' in rule.template || 'previousId' in rule.template), where + '的模板不能包含推迟记录。')
+    check(!('deferral' in rule.template || 'cancellation' in rule.template), where + '的模板不能包含计划变更。')
     const s = rule.schedule
     check(object(s), where + '缺少重复方式。')
     if ('days' in s) {
@@ -117,9 +118,10 @@ export function parseBackup(source: string): Planner {
     template(t, where)
     check(text(t.id), where + '的 ID 无效。')
     check((t.date === '' || date(t.date)) && typeof t.done === 'boolean' && flag(t.demo), where + '的日期或完成状态无效。')
+    check(validPlanRecords(t), where + '的推迟或取消记录无效。')
     const trail = 'deferredFrom' in t ? t.deferredFrom : undefined
     if (trail !== undefined) {
-      check(t.previousId === undefined && Array.isArray(trail) && date(trail[0]) && trail.every((day, i) =>
+      check(!t.cancellation && t.previousId === undefined && Array.isArray(trail) && date(trail[0]) && trail.every((day, i) =>
         (day === '' || date(day)) && day !== (trail[i + 1] ?? t.date)), where + '的推迟记录无效。')
     }
     if (t.actual !== undefined) {

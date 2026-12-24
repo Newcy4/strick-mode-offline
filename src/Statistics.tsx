@@ -124,7 +124,7 @@ function DeferralSummary({ deferrals, categories, today }: Pick<Report, 'deferra
     {(showAll ? rows : rows.slice(0, 3)).map(({ task, from, count, total, stops }) => {
       const category = categories.find(c => c.id === task.category)
       const open = expanded === task.id
-      const status = task.done ? '已完成' : !task.date ? '待安排' : isOverdue(task, today) ? '已过期' : '待完成'
+      const status = task.cancellation ? '已取消' : task.done ? '已完成' : !task.date ? '待安排' : isOverdue(task, today) ? '已过期' : '待完成'
       const crossYear = task.date && task.date.slice(0, 4) !== from.slice(0, 4)
       return <div key={task.id}>
         <button className={'stat-deferred ' + category?.tone} aria-expanded={open} onClick={() => setExpanded(open ? '' : task.id)}>

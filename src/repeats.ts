@@ -61,7 +61,7 @@ export function revise(data: Planner, previous: WeeklyRule | undefined, next: We
     if (!r || r.id !== previous.id || r.week < from || !applies(previous, r.week)) return [t]
     // Drop only untouched copies. An actual completion or a personal adjustment
     // survives stopping a series or reducing its weekly count.
-    if (!t.done && !r.adjusted && !t.previousId) return []
+    if (!t.done && !t.cancellation && !r.adjusted && !t.previousId) return []
     if (next && r.slot < count(next)) return [t]
     return [{ ...t, repeat: undefined, id: crypto.randomUUID() }]
   })
@@ -107,7 +107,7 @@ export function scopedPool(tasks: Task[], cursor: string) {
 export function stackPool(tasks: Task[]) {
   const stacks = new Map<string, { task: Task; copies: Task[] }>()
   for (const task of tasks) {
-    const key = task.repeat && !task.previousId && !task.date && !task.done ? JSON.stringify([
+    const key = task.repeat && !task.previousId && !task.date && !task.done && !task.cancellation ? JSON.stringify([
       task.repeat.id, task.repeat.week, task.title, task.goalId, task.category, task.priority, task.notes, task.minutes, task.plannedStart,
     ]) : task.id
     const stack = stacks.get(key)

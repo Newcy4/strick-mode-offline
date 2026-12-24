@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { AlertCircle, FileJson, Upload } from 'lucide-react'
 import { Dialog } from './Dialog'
 import { parseBackup } from './backup'
-import { activeTasks } from './planner'
+import { latestTasks } from './planner'
 import type { Planner } from './goals'
 
 export function BackupImport({ restore }: { restore: (data: Planner) => boolean }) {
@@ -65,7 +65,7 @@ export function BackupImport({ restore }: { restore: (data: Planner) => boolean 
       <div className="backup-info">
         <strong><FileJson />{preview.name}</strong>
         <div>
-          <span><b>{activeTasks(preview.data.tasks).length}</b>任务</span>
+          <span><b>{latestTasks(preview.data.tasks).length}</b>任务</span>
           <span><b>{preview.data.goals.length}</b>目标</span>
           <span><b>{preview.data.rules.filter(rule => !rule.end).length}</b>重复规则</span>
           <span><b>{preview.data.customCategories?.length ?? 0}</b>自定义分类</span>

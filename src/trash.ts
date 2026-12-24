@@ -58,7 +58,7 @@ export function recover(data: Planner, id: string, now = Date.now()) {
   let restored = task
   let skipped = data.skipped
 
-  if (task.previousId && current && !current.done && current.date === item.previousDate &&
+  if (task.previousId && current && !current.cancellation && !current.done && current.date === item.previousDate &&
       !tasks.some(t => t.id === task.previousId || t.previousId === current.id)) {
     // deleteOnce promoted the preceding card to the logical ID. Lock it again,
     // preserving its current fields and returning its original snapshot ID.
@@ -70,7 +70,7 @@ export function recover(data: Planner, id: string, now = Date.now()) {
   } else if (current || task.previousId || repeat || skipped.includes(task.id)) {
     // The previous step was moved/completed, or the rule no longer has this slot.
     // Keep the deleted work without overwriting the new arrangement.
-    restored = { ...task, id: crypto.randomUUID(), previousId: undefined, repeat: undefined }
+    restored = { ...task, id: crypto.randomUUID(), previousId: undefined, deferral: undefined, repeat: undefined }
   }
 
   tasks.splice(item.index, 0, restored)

@@ -42,8 +42,8 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
   const [now, setNow] = useState(nowMinute)
   const [hover, setHover] = useState<number>()
   const current = date === today
-  const waiting = tasks.filter(t => !t.plannedStart || nextById.has(t.id))
-  const events = layout(tasks.filter(t => !nextById.has(t.id)))
+  const waiting = tasks.filter(t => !t.plannedStart || t.cancellation || nextById.has(t.id))
+  const events = layout(tasks.filter(t => !t.cancellation && !nextById.has(t.id)))
   const total = events.reduce((sum, e) => sum + e.task.minutes, 0)
   const preview = drag && !blocked && drag.target?.minute !== undefined
     ? planAt(drag.task, drag.target.minute, drag.gesture) : undefined
@@ -101,6 +101,9 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
       <div className="day-chips" data-scroll>
         {waiting.map(task => {
           const next = nextById.get(task.id)
+          if (task.cancellation) return <button key={task.id} className="day-locked cancelled-card" onClick={() => edit(task)}>
+            <LockKeyhole /><span className="day-name">{task.title}</span>已取消
+          </button>
           if (next) return <span className="day-locked" key={task.id}>
             <LockKeyhole />{task.title} · 已推迟至 {next.date || '任务池'}
           </span>

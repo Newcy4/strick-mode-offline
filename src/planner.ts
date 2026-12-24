@@ -1,6 +1,9 @@
 import type { Category } from './categories'
 
 export type ActualTime = { start: string; end: string; nextDay: boolean }
+export type PlanRecord = { at: number; reason: string }
+export type PlanChange = { kind: 'defer'; date: string; reason: string } | { kind: 'cancel'; reason: string }
+export const reasonLimit = 200
 
 export const priorityNames = { important: '重要', urgent: '紧急', 'important-urgent': '重要且紧急' }
 export type Priority = keyof typeof priorityNames
@@ -19,6 +22,8 @@ export type Task = {
   actual?: ActualTime
   date: string // An empty date means the task is in the unscheduled pool.
   previousId?: string // The preceding, read-only card in this deferral chain.
+  deferral?: PlanRecord // Describes the move from previousId to this card.
+  cancellation?: PlanRecord
   done: boolean
   notes: string
   goalId?: string
@@ -77,12 +82,19 @@ export function taskMinutes(task: Task) {
 }
 
 export function isOverdue(task: Task, today: string) {
-  return !task.done && !!task.date && task.date < today
+  return !task.done && !task.cancellation && !!task.date && task.date < today
+}
+
+export function validPlanRecords(task: Task) {
+  const valid = (record: PlanRecord) => record != null && Number.isSafeInteger(record.at) &&
+    record.at >= 0 && record.at <= 8640000000000000 && typeof record.reason === 'string' && record.reason.length <= reasonLimit
+  return (task.deferral === undefined || (!!task.previousId && valid(task.deferral))) &&
+    (task.cancellation === undefined || (!task.done && valid(task.cancellation)))
 }
 
 // Keeping the same date is always valid, even for edits and sorting after midnight.
 export function canSchedule(task: Task, date: string, today: string) {
-  return !task.previousId || !date || date === task.date || date >= today
+  return !task.cancellation && (!task.previousId || !date || date === task.date || date >= today)
 }
 
 // Each card stays in its own queue. A card is locked exactly while it has
@@ -93,8 +105,12 @@ export function successors(tasks: Task[]) {
   return next
 }
 
-export function activeTasks(tasks: Task[], next = successors(tasks)) {
+export function latestTasks(tasks: Task[], next = successors(tasks)) {
   return tasks.filter(t => !next.has(t.id))
+}
+
+export function activeTasks(tasks: Task[]) {
+  return latestTasks(tasks).filter(t => !t.cancellation)
 }
 
 export function priorCards(task: Task, byId: Map<string, Task>) {
@@ -132,7 +148,7 @@ export function expandHistory(tasks: Task[]): Task[] {
   for (const task of cards) {
     if (task.previousId === undefined) continue
     const previous = byId.get(task.previousId)
-    if (!previous || previous.repeat || previous.date === task.date || locked.has(previous.id)) {
+    if (!previous || previous.repeat || previous.cancellation || previous.date === task.date || locked.has(previous.id)) {
       throw new Error('推迟记录中的前序任务无效或有多个后续任务。')
     }
     locked.add(previous.id)
@@ -149,28 +165,30 @@ export function expandHistory(tasks: Task[]): Task[] {
 // Both drag/drop and the editor use this transition. Save the old fields
 // before applying edits, even if date and title changed in the same save.
 export function move(tasks: Task[], id: string, date: string, today: string,
-  { before, edited }: { before?: string; edited?: Task } = {}) {
+  { before, edited, deferReason }: { before?: string; edited?: Task; deferReason?: string } = {}) {
   const source = tasks.findIndex(t => t.id === id)
   const task = tasks[source]
   if (!task || before === id || !canSchedule(task, date, today) || tasks.some(t => t.previousId === id)) return tasks
+  // An explicit deferral is allowed before the deadline, but must move forward.
+  if (deferReason !== undefined && (task.done || (date ? date <= task.date || date < today : !task.date))) return tasks
   const next = { ...(edited ?? task), date }
   const changed = task.date !== date
   if ((edited || changed) && task.repeat) next.repeat = { ...task.repeat, adjusted: true }
   if (edited && !changed) return tasks.map(t => t === task ? next : t)
 
-  // Only a missed day becomes history. Moving a pending arrangement between
-  // today, future dates and the pool just updates the same card.
-  const defer = isOverdue(task, today) && (!date || date >= today)
+  // Ordinary moves of an unexpired arrangement still share one record.
+  const defer = deferReason !== undefined || (isOverdue(task, today) && (!date || date >= today))
   const result = tasks.slice()
   if (defer) {
     const previous = snapshot(task)
     result[source] = previous
     next.previousId = previous.id
+    next.deferral = { at: Date.now(), reason: deferReason?.trim() ?? '' }
   } else {
     result.splice(source, 1)
   }
   // The editor keeps the existing array position among unrelated tasks.
-  const index = edited ? source : result.findIndex(t => t.id === before && t.date === date)
+  const index = edited && deferReason === undefined ? source : result.findIndex(t => t.id === before && t.date === date)
   result.splice(index < 0 ? result.length : index, 0, next)
   // Earlier versions also locked future dates and pool stops. Moving back
   // onto that exact stop must not leave two adjacent cards on the same date.
@@ -178,6 +196,7 @@ export function move(tasks: Task[], id: string, date: string, today: string,
     const previous = result.findIndex(t => t.id === task.previousId && t.date === date)
     if (previous >= 0) {
       next.previousId = result[previous].previousId
+      next.deferral = result[previous].deferral
       result.splice(previous, 1)
     }
   }

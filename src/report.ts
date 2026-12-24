@@ -1,6 +1,6 @@
 import type { Planner } from './goals'
 import { categoryOptions } from './categories'
-import { activeTasks, dayNumber, monthNumber, monthOf, priorCards, taskMinutes, weekOf, type Task } from './planner'
+import { latestTasks, dayNumber, monthNumber, monthOf, priorCards, taskMinutes, weekOf, type Task } from './planner'
 import { project } from './repeats'
 
 const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + taskMinutes(t), 0)
@@ -42,9 +42,9 @@ export function report(data: Planner, date: string, weekly: boolean, completedOn
   const calendar = weekly ? weekOf(date) : monthOf(date)
   const dates = weekly ? calendar : calendar.filter(d => d.slice(0, 7) === date.slice(0, 7))
   const cards = project(data, calendar).tasks
-  const latest = activeTasks(cards)
+  const latest = latestTasks(cards)
   const deferrals = deferralReport(cards, latest, dates)
-  const tasks = latest.filter(t => dates.includes(t.date))
+  const tasks = latest.filter(t => !t.cancellation && dates.includes(t.date))
     .sort((a, b) => a.date.localeCompare(b.date))
   const all = group('all', '全部安排', tasks)
   const days = dates.map(d => group(d, monthNumber(d) + '月' + dayNumber(d) + '日', tasks.filter(t => t.date === d)))
