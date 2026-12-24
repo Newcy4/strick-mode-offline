@@ -32,7 +32,7 @@ export function usePreference<T extends string>(key: string, fallback: T, valid:
 
 export function useTaskOrder() {
   const { value, choose, unsaved } = usePreference<'manual' | 'pending'>(
-    'strick-mode.order', 'manual', id => id === 'pending' || id === 'manual',
+    'strick-mode.order', 'pending', id => id === 'pending' || id === 'manual',
   )
   return { pendingFirst: value === 'pending', toggle: () => choose(value === 'pending' ? 'manual' : 'pending'), unsaved }
 }
