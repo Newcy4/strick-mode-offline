@@ -182,7 +182,7 @@ export function DeferralHistory({ stops, categories, label = '推迟记录' }: {
         {category && <span className={category.tone}><i />{category.label}<PriorityDot priority={preview.task.priority} /></span>}
         {record && <div className="history-change">
           <strong>{stopLabel(stops[from].date)} → {stopLabel(stops[from + 1].date)}</strong>
-          {record.reason && <p>原因 · {record.reason}</p>}
+          {index === from && record.reason && <p>原因 · {record.reason}</p>}
           <time>{operationTime(record.at)}</time>
         </div>}
       </div>
