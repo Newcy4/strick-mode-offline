@@ -6,7 +6,7 @@ export type WeeklyRule = {
   start: string // Mondays, end exclusive. Revisions share the same series ID.
   end?: string
   schedule: { count: number } | { days: number[] }
-  template: Pick<Task, 'title' | 'minutes' | 'plannedStart' | 'category' | 'goalId' | 'notes'>
+  template: Pick<Task, 'title' | 'minutes' | 'plannedStart' | 'category' | 'priority' | 'goalId' | 'notes'>
 }
 
 export function description(rule: WeeklyRule) {
@@ -108,7 +108,7 @@ export function stackPool(tasks: Task[]) {
   const stacks = new Map<string, { task: Task; copies: Task[] }>()
   for (const task of tasks) {
     const key = task.repeat && !task.previousId && !task.date && !task.done ? JSON.stringify([
-      task.repeat.id, task.repeat.week, task.title, task.goalId, task.category, task.notes, task.minutes, task.plannedStart,
+      task.repeat.id, task.repeat.week, task.title, task.goalId, task.category, task.priority, task.notes, task.minutes, task.plannedStart,
     ]) : task.id
     const stack = stacks.get(key)
     if (stack) stack.copies.push(task)

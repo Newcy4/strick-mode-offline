@@ -1,0 +1,45 @@
+/* Transparent highlights only. The existing card draws its own background,
+   border and text, including the paper theme and completed state. */
+[data-priority="important-urgent"] {
+  --film: transparent 28%, #ff872d30 37%, #ffbd4629 43%, #ffec621a 49%, #d7ee711f 56%, transparent 62%;
+  --sample: #ff993e, #ffdf76, #d9e66f;
+}
+[data-priority="urgent"] {
+  --film: transparent 28%, #ef9ecd29 36%, #ffdbb92b 41%, #71e0e826 49%, #ad8ff327 55%, transparent 62%;
+  --sample: #ec9bcf, #83e9eb, #b3a1fc;
+}
+[data-priority="important"] {
+  --film: transparent 30%, #e8b44421 37%, #ffe58d22 43%, #eebe4c24 50%, transparent 57%;
+  --sample: #e8b74c, #ffe99a, #e6b447;
+}
+[data-priority] { isolation: isolate; }
+.day-chips [data-priority] { position: relative; }
+[data-priority]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background-image:
+    linear-gradient(118deg, transparent 36%, #fff2 39%, #ffffff7a 43%, #ffffff19 47%, transparent 48%, #ffffff4d 49%, transparent 52%),
+    linear-gradient(118deg, var(--film));
+  background-size: 175% 120%;
+  background-position: 20% 50%;
+}
+.done[data-priority]::after,.done [data-priority]::after { opacity: .5; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-priority]::after {
+    background-position: var(--reflection, 20%) 50%;
+    transition: background-position .32s ease-out;
+  }
+  [data-priority]:hover::after { transition-duration: .12s; }
+}
+
+.priority-picker .choices { display: grid; grid-template-columns: 1fr 1fr 1fr 1.65fr; }
+.priority-picker button { padding-inline: 3px; gap: 5px; }
+.priority-picker button[aria-pressed=true] { font-weight: 550; }
+.priority-picker button svg { stroke-width: 2.5; }
+.priority-picker button span {
+  width: 11px; height: 11px; border-radius: 50%; background: linear-gradient(120deg, var(--sample));
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.priority-picker button span::after { content: none; }
+@media (max-width: 420px) {
+  .priority-picker button { font-size: 12px; gap: 3px; padding-inline: 1px; }
+}

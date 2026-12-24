@@ -2,10 +2,18 @@ import type { Category } from './categories'
 
 export type ActualTime = { start: string; end: string; nextDay: boolean }
 
+export const priorityNames = { important: '重要', urgent: '紧急', 'important-urgent': '重要且紧急' }
+export type Priority = keyof typeof priorityNames
+
+export function validPriority(value: unknown) {
+  return value === undefined || (typeof value === 'string' && Object.hasOwn(priorityNames, value))
+}
+
 export type Task = {
   id: string
   title: string
   category: Category
+  priority?: Priority
   minutes: number
   plannedStart?: string
   actual?: ActualTime

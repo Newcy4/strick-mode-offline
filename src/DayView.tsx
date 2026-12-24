@@ -3,7 +3,8 @@ import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Plus } from 'luc
 import type { CategoryOption } from './categories'
 import { DeferButton, type DeferTarget } from './Deferral'
 import type { useDrag } from './drag'
-import { duration, isOverdue, type Task } from './planner'
+import { duration, isOverdue, priorityNames, type Task } from './planner'
+import { prioritySurface } from './Priority'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
 import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step } from './timeline'
 
@@ -88,7 +89,7 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
     return {
       'data-task': task.id,
       className: [tone, task.done && 'done', drag?.task.id === task.id && 'source'].filter(Boolean).join(' '),
-      title: [task.title + ' · ' + label, timeDescription(task), task.notes].filter(Boolean).join('\n'),
+      title: [task.title + ' · ' + label, task.priority && priorityNames[task.priority], timeDescription(task), task.notes].filter(Boolean).join('\n'),
       onClick: (e: MouseEvent) => { e.stopPropagation(); edit(task) },
     }
   }
@@ -102,9 +103,9 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
           if (next) return <span className="day-locked" key={task.id}>
             <LockKeyhole />{task.title} · 已推迟至 {next.date || '任务池'}
           </span>
-          return <article key={task.id} {...appearance(task)} onPointerDown={e => start(e, task)}>
+          return <article key={task.id} {...appearance(task)} {...prioritySurface(task.priority)} onPointerDown={e => start(e, task)}>
             <GripVertical />
-            <button className="day-name">{task.title}</button>
+            <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
             {!!task.minutes && <small>{task.minutes} 分</small>}
             {actions(task)}
           </article>
@@ -143,8 +144,8 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
         {events.map(({ task, start: minute, column, columns }) => <article key={task.id} {...appearance(task)}
           style={{ ...blockStyle(minute, task.minutes), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
           onPointerDown={e => begin(e, task, 'move')}>
-          <div className="day-event">
-            <button className="day-name">{task.title}</button>
+          <div className="day-event" {...prioritySurface(task.priority)}>
+            <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
             <time>{range(minute, task.minutes)}</time>
             <small>{categoryFor(task.category).label}</small>
             {actions(task)}
@@ -154,7 +155,7 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
         </article>)}
         {showNow && <div className="day-now" style={{ top: position(now) }}><time>{clock(now)}</time></div>}
         {preview && from !== undefined && drag && <div className={'day-preview ' + categoryFor(drag.task.category).tone}
-          style={blockStyle(from, preview.minutes)}>
+          data-priority={drag.task.priority} style={blockStyle(from, preview.minutes)}>
           <strong>{drag.task.title || '新建任务'}</strong>
           <span>{range(from, preview.minutes)}</span>
         </div>}

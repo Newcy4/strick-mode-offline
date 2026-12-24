@@ -1,7 +1,7 @@
 import { inRepeatWeek, type WeeklyRule } from './repeats'
 import { pruneTrash, type DeletedTask } from './trash'
 import { categoryOptions, tones, type CategoryConfig, type Tone } from './categories'
-import { activeTasks, dateKey, examples, expandHistory, priorCards, weekOf, type Task } from './planner'
+import { activeTasks, dateKey, examples, expandHistory, priorCards, validPriority, weekOf, type Task } from './planner'
 
 export const cycleNames = { week: '每周', month: '每月', total: '长期' }
 export type Cycle = keyof typeof cycleNames
@@ -69,11 +69,12 @@ export function readPlanner(): Planner | null {
     if (data.customCategories && (!Array.isArray(data.customCategories) ||
         !data.customCategories.every(c => c.id.startsWith('custom-') && c.label && Object.hasOwn(tones, c.tone)))) return null
     const categories = categoryOptions(data).map(c => c.id)
+    const validTemplate = (t: WeeklyRule['template']) => categories.includes(t.category) && validPriority(t.priority)
     if (data.trash !== undefined && (!Array.isArray(data.trash) || !data.trash.every(item =>
       typeof item.id === 'string' && Number.isSafeInteger(item.deletedAt) && Number.isSafeInteger(item.index) &&
-      typeof item.task.title === 'string' && typeof item.task.date === 'string' && categories.includes(item.task.category)))) return null
-    if (Array.isArray(data.skipped) && Array.isArray(data.rules) && data.rules.every(r => categories.includes(r.template.category)) &&
-        Array.isArray(data.tasks) && data.tasks.every(t => categories.includes(t.category) && typeof t.date === 'string') &&
+      typeof item.task.title === 'string' && typeof item.task.date === 'string' && validTemplate(item.task)))) return null
+    if (Array.isArray(data.skipped) && Array.isArray(data.rules) && data.rules.every(r => validTemplate(r.template)) &&
+        Array.isArray(data.tasks) && data.tasks.every(t => validTemplate(t) && typeof t.date === 'string') &&
         Array.isArray(data.goals) && data.goals.every(g => g.title && g.target > 0 && g.cycle in cycleNames)) {
       data.tasks = expandHistory(data.tasks)
       return pruneTrash(data)

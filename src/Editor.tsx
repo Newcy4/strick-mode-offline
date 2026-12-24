@@ -11,6 +11,7 @@ import { Dialog } from './Dialog'
 import { DeferralHistory } from './Deferral'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
+import { PriorityPicker } from './Priority'
 import type { WeeklyRule } from './repeats'
 import type { Goal, Planner } from './goals'
 
@@ -63,11 +64,11 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         save({ ...task, category, title, demo: false })
         return
       }
-      const { minutes, plannedStart, goalId, notes } = task
+      const { minutes, plannedStart, priority, goalId, notes } = task
       saveRule({
         id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0],
         schedule: pattern === 'count' ? { count: Number(amount) } : { days },
-        template: { title, category, minutes, plannedStart, goalId, notes },
+        template: { title, category, priority, minutes, plannedStart, goalId, notes },
       }, previous)
     }}>
       {task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />}
@@ -85,6 +86,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
             onClick={() => setCategoryDialog('create')}><Plus />自定义</button>
         </div>
       </div>
+      <PriorityPicker value={task.priority} change={priority => update({ priority })} />
       {task.repeat ? <p className="goal-hint">重复任务 · 编辑或删除仅影响这一次。整组修改请打开任务池的「重复任务」。</p> :
         <PatternPicker pattern={pattern} locked={!!draft} setPattern={next => {
           if (pattern === 'once') {

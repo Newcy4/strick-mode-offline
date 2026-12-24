@@ -9,12 +9,13 @@ import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
   activeTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime,
-  monthNumber, monthOf, monthStart, monthTitle, move, priorCards, successors, weekday, weekdays, weekOf,
+  monthNumber, monthOf, monthStart, monthTitle, move, priorCards, priorityNames, successors, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
 import { categoryOptions, type Category } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
+import { prioritySurface } from './Priority'
 import { Dialog } from './Dialog'
 import { DeferButton, DeferPopover, DeferralBadge, LockedCard, type DeferTarget } from './Deferral'
 import { GoalPanel } from './GoalPanel'
@@ -382,7 +383,7 @@ function App() {
   const blocked = drag?.target && !canSchedule(drag.task, drag.target.date, today)
   const target = blocked ? undefined : drag?.target
   const showGhost = target?.minute === undefined && (!drag?.gesture || drag.gesture.kind === 'move')
-  const ghost = drag && showGhost && <div className={'ghost ' + categoryFor(drag.task.category).tone}
+  const ghost = drag && showGhost && <div className={'ghost ' + categoryFor(drag.task.category).tone} data-priority={drag.task.priority}
     style={{ left: drag.x, top: drag.y }}>
     {drag.task.title}
     {blocked && <small>不能移到今天之前</small>}
@@ -401,6 +402,7 @@ function App() {
       <LockedCard task={t} next={next} mode={mode} tone={tone} />
     </div>
     const Icon = icons[t.category] ?? Tag
+    const priority = t.priority && priorityNames[t.priority]
     const goal = goals.find(g => g.id === t.goalId)
     const compact = mode === 'month'
     const inPool = mode === 'pool'
@@ -408,13 +410,13 @@ function App() {
     const deferButton = isOverdue(t, today) && <DeferButton task={t} open={setDeferring} />
     return <div className="slot" key={t.id}>
       {line(mode + t.date, t.id)}
-      <article data-task={t.id} data-group={order.pendingFirst ? Number(t.done) : undefined}
+      <article data-task={t.id} {...prioritySurface(t.priority)} data-group={order.pendingFirst ? Number(t.done) : undefined}
         data-leaving={compact && order.pendingFirst && finishing.some(item => item.id === t.id) || undefined}
         className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
-        title={[t.title, timeDescription(t), goal && '目标 · ' + goal.title, t.notes].filter(Boolean).join('\n')}
+        title={[t.title, priority, timeDescription(t), goal && '目标 · ' + goal.title, t.notes].filter(Boolean).join('\n')}
         onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
         {inPool && <GripVertical className="grip" />}
-        <button className="card-title" onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
+        <button className="card-title" aria-description={priority} onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
         {!compact && <div className="tag"><Icon /><span>{label}</span>
           {deferButton}
           {t.done && !t.actual && <TimeButton task={t} record={recordTime} />}

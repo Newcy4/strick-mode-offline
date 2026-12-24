@@ -1,6 +1,6 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
-import { addDays, elapsed, expandHistory, isTime, weekday, type Task } from './planner'
+import { addDays, elapsed, expandHistory, isTime, validPriority, weekday, type Task } from './planner'
 import { applies, count, type WeeklyRule } from './repeats'
 import { pruneTrash } from './trash'
 
@@ -81,6 +81,7 @@ export function parseBackup(source: string): Planner {
     check(object(t) && text(t.title, 120) && typeof t.notes === 'string' && t.notes.length <= 2000 &&
       integer(t.minutes, 0, 1440), where + '的标题、备注或预计用时无效。')
     check(t.plannedStart === undefined || isTime(t.plannedStart), where + '的预计开始时间无效。')
+    check(validPriority(t.priority), where + '的优先级无效。')
     check(categories.has(t.category), where + '使用了不存在的分类。')
     check(t.goalId === undefined || goals.has(t.goalId), where + '关联的目标不存在。')
   }

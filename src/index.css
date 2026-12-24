@@ -9,6 +9,7 @@
 @import "./statistics.css" layer(board);
 @import "./day-view.css" layer(board);
 @import "./themes.css" layer(board);
+@import "./priority.css" layer(board);
 
 /* Keep the board's existing reset. Give shadcn components the border and
    table defaults they need without resetting dialogs or task cards. */
