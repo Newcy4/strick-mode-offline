@@ -831,3 +831,24 @@ button.goal-icon:hover,button.goal-icon[aria-expanded=true] { box-shadow: 0 0 0 
 .bin-empty { display: grid; justify-items: center; gap: 7px; padding: 36px 0 24px; font-size: 13px; color: var(--muted); }
 .bin-empty strong { color: #434c48; font-size: 15px; }
 .bin-empty svg { width: 30px; height: 30px; margin-bottom: 7px; color: var(--outline); }
+
+dialog:has(> .dialog-inner > .settings-body) {
+  width: min(560px, 94vw);
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.dialog-inner:has(> .settings-body) {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.settings-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: -4px -14px -4px -4px;
+  padding: 4px 14px 4px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d2cc transparent;
+}
+.settings-body::-webkit-scrollbar { width: 6px; }
+.settings-body::-webkit-scrollbar-thumb { background: #c9d2cc; border-radius: 6px; }
