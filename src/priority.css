@@ -8,8 +8,15 @@
   --sample: #ec9bcf, #83e9eb, #b3a1fc;
 }
 [data-priority="urgent"] {
-  --film: transparent 28%, #cbdbea1c 37%, #ffffffb3 43%, #edf5fc20 47%, #c7d9eb19 51%, transparent 60%;
+  --film: transparent 21%, var(--silver-halo, transparent) 28%,
+    #cbdbea1c 37%, #ffffffb3 43%, #edf5fc20 47%, #c7d9eb19 51%,
+    var(--silver-halo, transparent) 60%, transparent 67%;
   --sample: #a6b7cb, #fff 45%, #b4c3d4 80%, #e3eaf2;
+}
+/* Warm the edges of the silver reflection only on white surfaces. */
+:is(.app[data-theme="ink"], .day-chips) [data-priority="urgent"],
+.pool[data-priority="urgent"] {
+  --silver-halo: #ffda641c;
 }
 [data-priority] {
   isolation: isolate;
