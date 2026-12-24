@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CalendarDays, ChevronRight, Inbox, Plus, Repeat2 } from 'lucide-react'
 import { Dialog } from './Dialog'
 import { weekdays } from './planner'
-import { description, type WeeklyRule } from './repeats'
+import { description, isOpenRule, type WeeklyRule } from './repeats'
 import type { Goal } from './goals'
 
 export type RepeatDraft = { previous?: WeeklyRule; goalId?: string }
@@ -42,6 +42,7 @@ export function PatternPicker({ pattern, setPattern, locked, amount, setAmount, 
 type ManagerProps = {
   rules: WeeklyRule[]
   goals: Goal[]
+  today: string
   monday: string
   goalId?: string
   edit: (draft: RepeatDraft) => void
@@ -49,9 +50,9 @@ type ManagerProps = {
   close: () => void
 }
 
-export function RepeatManager({ rules, goals, monday, goalId, edit, stop, close }: ManagerProps) {
+export function RepeatManager({ rules, goals, today, monday, goalId, edit, stop, close }: ManagerProps) {
   const [confirm, setConfirm] = useState<string>()
-  const list = rules.filter(r => !r.end && (!goalId || r.template.goalId === goalId))
+  const list = rules.filter(r => isOpenRule(r, today) && (!goalId || r.template.goalId === goalId))
   return <Dialog title="重复任务" close={close}>
     <div className="rules">
       {list.map(rule => {
@@ -59,7 +60,7 @@ export function RepeatManager({ rules, goals, monday, goalId, edit, stop, close 
         const from = monday > rule.start ? monday : rule.start
         return <section key={rule.id}>
           <button className="rule-edit" onClick={() => edit({ previous: rule })}>
-            <Repeat2 /><span><strong>{rule.template.title}</strong><small>{description(rule)}{rule.template.plannedStart && ' · ' + rule.template.plannedStart}{goal && ' · ' + goal.title}</small></span><ChevronRight />
+            <Repeat2 /><span><strong>{rule.template.title}</strong><small>{description(rule)}{rule.stopOn && ` · ${rule.stopOn} 停止`}{rule.template.plannedStart && ' · ' + rule.template.plannedStart}{goal && ' · ' + goal.title}</small></span><ChevronRight />
           </button>
           {confirm === rule.id ? <div className="confirm">
             <p>从 {from} 起停止重复？已完成、改过或移动过的任务都会保留。</p>

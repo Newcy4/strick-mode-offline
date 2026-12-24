@@ -24,7 +24,7 @@ import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
 import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
-import { occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
+import { isOpenRule, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
 import { RecycleBin } from './RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from './trash'
 import { DayView } from './DayView'
@@ -194,7 +194,7 @@ function App() {
     })
   }
   function openManager(goalId?: string) {
-    if (goalId && !data.rules.some(r => !r.end && r.template.goalId === goalId)) openRule({ goalId })
+    if (goalId && !data.rules.some(r => isOpenRule(r, today) && r.template.goalId === goalId)) openRule({ goalId })
     else setManager({ goalId })
   }
   function closeEditor() {
@@ -589,7 +589,7 @@ function App() {
       changeCompletion(recording.task, true, actual)
       setRecording(undefined)
     }} />}
-    {manager && <RepeatManager rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
+    {manager && <RepeatManager today={today} rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
     {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
       saveCategories={next => commit(next, '已更新分类')}

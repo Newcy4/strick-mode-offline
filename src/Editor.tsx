@@ -52,11 +52,14 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const first = previous ? (previous.start > monday ? previous.start : monday) :
     task.id ? addDays(monday, 7) : weekOf(initial.date || cursor)[0]
   const [start, setStart] = useState(first)
+  const [stopOn, setStopOn] = useState(previous?.stopOn ?? '')
   const repeating = pattern !== 'once'
+  const minStop = previous ? start : addDays(start, 1)
+  const invalidStop = repeating && !!stopOn && stopOn < minStop
   const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
   const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
   const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= 1440
-  const canSave = validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
+  const canSave = !invalidStop && validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
   const [creating, setCreating] = useState(false)
   const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
@@ -92,7 +95,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       }
       const { minutes, plannedStart, priority, goalId, notes } = task
       saveRule({
-        id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0],
+        id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0], stopOn: stopOn || undefined,
         schedule: pattern === 'count' ? { count: Number(amount) } : { days },
         template: { title, category, priority, minutes, plannedStart, goalId, notes },
       }, previous)
@@ -149,6 +152,12 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       {repeating && !previous && <div className="start-presets">
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>
         <button type="button" aria-pressed={start === addDays(monday, 7)} onClick={() => setStart(addDays(monday, 7))}>下一周开始</button>
+      </div>}
+      {repeating && <div className="repeat-start repeat-stop">
+        <label>停止重复日期<DatePicker label="停止重复日期" value={stopOn} min={minStop} onChange={setStopOn} /></label>
+        {stopOn && <button type="button" className="icon" aria-label="清除停止重复日期" onClick={() => setStopOn('')}><X /></button>}
+        {invalidStop ? <p role="alert">请选择 {minStop} 或之后的日期。</p> :
+          <p>{!stopOn ? '选填，留空则持续重复。' : pattern === 'count' ? '当天起不再发放新一周的任务，已发放的保留。' : '从当天起不再生成任务。'}</p>}
       </div>}
       <div className="planned-start">
         <label htmlFor="planned-start"><Clock3 />预计开始时间 <small>选填</small></label>

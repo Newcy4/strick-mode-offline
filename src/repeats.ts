@@ -5,6 +5,7 @@ export type WeeklyRule = {
   id: string
   start: string // Mondays, end exclusive. Revisions share the same series ID.
   end?: string
+  stopOn?: string // First excluded local date, independent of Monday-based revisions.
   schedule: { count: number } | { days: number[] }
   template: Pick<Task, 'title' | 'minutes' | 'plannedStart' | 'category' | 'priority' | 'goalId' | 'notes'>
 }
@@ -15,12 +16,22 @@ export function description(rule: WeeklyRule) {
   return s.days.length === 7 ? '每天' : '每周' + s.days.map(d => weekdays[d]).join('、')
 }
 
+export function isOpenRule(rule: WeeklyRule, today: string) {
+  return !rule.end && (!rule.stopOn || today < rule.stopOn)
+}
+
 export function applies(rule: WeeklyRule, monday: string) {
-  return rule.start <= monday && (!rule.end || monday < rule.end)
+  return rule.start <= monday && (!rule.end || monday < rule.end) && (!rule.stopOn || monday < rule.stopOn)
 }
 
 export function count(rule: WeeklyRule) {
   return 'days' in rule.schedule ? rule.schedule.days.length : rule.schedule.count
+}
+
+// Pool batches are issued on Monday. Fixed days have individual cutoffs.
+export function includesSlot(rule: WeeklyRule, week: string, slot: number) {
+  if (!applies(rule, week) || slot >= count(rule)) return false
+  return !rule.stopOn || !('days' in rule.schedule) || addDays(week, rule.schedule.days[slot]) < rule.stopOn
 }
 
 // The same week always yields the same IDs, even across year/month boundaries.
@@ -35,7 +46,7 @@ export function project(data: Planner, dates: string[]): Planner {
       if (!applies(rule, week)) continue
       for (let slot = 0; slot < count(rule); slot++) {
         const id = [rule.id, week, slot].join(':')
-        if (used.has(id)) continue
+        if (used.has(id) || !includesSlot(rule, week, slot)) continue
         const date = 'days' in rule.schedule ? addDays(week, rule.schedule.days[slot]) : ''
         added.push({ ...rule.template, id, done: false, date, repeat: { id: rule.id, week, slot } })
         used.add(id)
@@ -62,7 +73,7 @@ export function revise(data: Planner, previous: WeeklyRule | undefined, next: We
     // Drop only untouched copies. An actual completion or a personal adjustment
     // survives stopping a series or reducing its weekly count.
     if (!t.done && !t.cancellation && !r.adjusted && !t.previousId) return []
-    if (next && r.slot < count(next)) return [t]
+    if (next && includesSlot(next, r.week, r.slot)) return [t]
     return [{ ...t, repeat: undefined, id: crypto.randomUUID() }]
   })
   return { ...data, rules, tasks }

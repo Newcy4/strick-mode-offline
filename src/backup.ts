@@ -1,7 +1,7 @@
 import { categoryOptions, tones } from './categories'
 import { cycleNames, emojiPattern, type Planner } from './goals'
 import { addDays, elapsed, expandHistory, isTime, validPlanRecords, validPriority, weekday, type Task } from './planner'
-import { applies, count, type WeeklyRule } from './repeats'
+import { includesSlot, type WeeklyRule } from './repeats'
 import { pruneTrash } from './trash'
 
 function check(valid: unknown, message: string): asserts valid {
@@ -92,6 +92,7 @@ export function parseBackup(source: string): Planner {
     const where = '第 ' + (i + 1) + ' 条重复规则'
     check(object(rule) && text(rule.id) && monday(rule.start) &&
       (rule.end === undefined || (monday(rule.end) && rule.end > rule.start)), where + '的 ID 或起止周无效。')
+    check(rule.stopOn === undefined || (date(rule.stopOn) && rule.stopOn >= rule.start), where + '的停止重复日期无效。')
     template(rule.template, where)
     check(!('actual' in rule.template), where + '的模板不能包含实际用时。')
     check(!('deferredFrom' in rule.template || 'previousId' in rule.template), where + '的模板不能包含推迟记录。')
@@ -164,6 +165,5 @@ function validateOccurrence(task: Task, series: Map<string, WeeklyRule[]> | unde
   check(object(r) && text(r.id) && monday(r.week) && flag(r.adjusted) && integer(r.slot, 0, 98) &&
     task.id === [r.id, r.week, r.slot].join(':'), where + '的重复信息无效。')
   if (!series) return // A deleted occurrence can outlive its rule.
-  const rule = series.get(r.id)?.find(rule => applies(rule, r.week))
-  check(rule && r.slot < count(rule), where + '与重复规则不匹配。')
+  check(series.get(r.id)?.some(rule => includesSlot(rule, r.week, r.slot)), where + '与重复规则不匹配。')
 }

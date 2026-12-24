@@ -1,6 +1,6 @@
 import type { Planner } from './goals'
 import type { Task } from './planner'
-import { applies, count, deleteOnce } from './repeats'
+import { includesSlot, deleteOnce } from './repeats'
 
 export type DeletedTask = {
   id: string
@@ -65,7 +65,7 @@ export function recover(data: Planner, id: string, now = Date.now()) {
     tasks[tasks.indexOf(current)] = { ...current, id: task.previousId, repeat: undefined }
     restored = { ...task, repeat: current.repeat }
   } else if (!task.previousId && !current && repeat && skipped.includes(task.id) &&
-      data.rules.some(rule => rule.id === repeat.id && applies(rule, repeat.week) && repeat.slot < count(rule))) {
+      data.rules.some(rule => rule.id === repeat.id && includesSlot(rule, repeat.week, repeat.slot))) {
     skipped = skipped.filter(key => key !== task.id)
   } else if (current || task.previousId || repeat || skipped.includes(task.id)) {
     // The previous step was moved/completed, or the rule no longer has this slot.

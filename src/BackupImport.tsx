@@ -1,8 +1,9 @@
+import { isOpenRule } from './repeats'
 import { useRef, useState } from 'react'
 import { AlertCircle, FileJson, Upload } from 'lucide-react'
 import { Dialog } from './Dialog'
 import { parseBackup } from './backup'
-import { latestTasks } from './planner'
+import { dateKey, latestTasks } from './planner'
 import type { Planner } from './goals'
 
 export function BackupImport({ restore }: { restore: (data: Planner) => boolean }) {
@@ -67,7 +68,7 @@ export function BackupImport({ restore }: { restore: (data: Planner) => boolean 
         <div>
           <span><b>{latestTasks(preview.data.tasks).length}</b>任务</span>
           <span><b>{preview.data.goals.length}</b>目标</span>
-          <span><b>{preview.data.rules.filter(rule => !rule.end).length}</b>重复规则</span>
+          <span><b>{preview.data.rules.filter(rule => isOpenRule(rule, dateKey())).length}</b>重复规则</span>
           <span><b>{preview.data.customCategories?.length ?? 0}</b>自定义分类</span>
           {!!preview.data.trash?.length && <span><b>{preview.data.trash.length}</b>回收站</span>}
         </div>
