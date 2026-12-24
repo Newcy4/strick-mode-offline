@@ -1,6 +1,7 @@
 import { DatePicker } from './components/DatePicker'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
+import { PriorityDot } from './Priority'
 import { AnchoredDialog } from './Dialog'
 import type { CategoryOption } from './categories'
 import { addDays, weekday, weekdays, type Task } from './planner'
@@ -28,6 +29,7 @@ export function DeferPopover({ target, today, close, save }: {
   return <AnchoredDialog anchor={target.anchor} className="defer-popover" title="推迟任务" close={close}>
     <form onSubmit={e => { e.preventDefault(); if (date >= today) save(date) }}>
       <header><CalendarClock /><strong>推迟到</strong>
+        <PriorityDot priority={target.task.priority} />
         <small>原定 {shortDate(target.task.date)}</small>
         <button type="button" className="icon" aria-label="关闭" onClick={close}><X /></button>
       </header>
@@ -135,7 +137,7 @@ export function DeferralHistory({ stops, categories, label = '推迟记录' }: {
     {long && expanded && <button type="button" onClick={() => setExpanded(false)} aria-label="收起推迟记录"><ChevronUp /></button>}
     {preview && <div ref={panel} id="history-preview" role="tooltip" popover="manual">
       <b>{preview.task.title}</b>
-      {category && <span className={category.tone}><i />{category.label}</span>}
+      {category && <span className={category.tone}><i />{category.label}<PriorityDot priority={preview.task.priority} /></span>}
     </div>}
   </section>
 }

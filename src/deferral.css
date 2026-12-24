@@ -92,7 +92,8 @@
 }
 #history-preview.below::after { top: -5px; bottom: auto; transform: translateX(-50%) rotate(225deg); }
 #history-preview b { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-#history-preview span { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--color); font-size: 12px; }
+#history-preview > span { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--color); font-size: 12px; }
+#history-preview .priority-dot { margin-left: auto; }
 #history-preview i { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
 @media (prefers-reduced-motion: no-preference) {
   #history-preview:popover-open { animation: note-in .12s ease-out; }

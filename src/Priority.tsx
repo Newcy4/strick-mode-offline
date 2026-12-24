@@ -1,20 +1,24 @@
-import { Check, Flag } from 'lucide-react'
+import { Flag } from 'lucide-react'
 import type { PointerEvent } from 'react'
 import { priorityNames, type Priority } from './planner'
 
-const options = [undefined, ...Object.keys(priorityNames) as Priority[]]
+const options = Object.keys(priorityNames) as Priority[]
+
+export function PriorityDot({ priority }: { priority?: Priority }) {
+  if (!priority) return null
+  const label = priorityNames[priority]
+  return <span className="priority-dot" data-priority={priority} role="img" aria-label={label} title={label} />
+}
 
 export function PriorityPicker({ value, change }: { value?: Priority; change: (value?: Priority) => void }) {
   return <div className="field priority-picker" role="group" aria-label="优先级">
     <strong><Flag />优先级</strong>
     <div className="choices">
-      {options.map(id => {
-        const selected = id === value
-        return <button key={id ?? 'normal'} type="button" aria-pressed={selected} onClick={() => change(id)}>
-          {selected ? <Check /> : id && <span data-priority={id} aria-hidden="true" />}
-          {id ? priorityNames[id] : '普通'}
-        </button>
-      })}
+      {options.map(id => <button key={id} type="button" aria-pressed={id === value}
+        onClick={() => change(id === value ? undefined : id)}>
+        <span className="priority-dot" data-priority={id} aria-hidden="true" />
+        {priorityNames[id]}
+      </button>)}
     </div>
   </div>
 }
