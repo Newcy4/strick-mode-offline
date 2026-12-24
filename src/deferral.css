@@ -19,8 +19,14 @@
   .day .tag:has(.defer-button)>svg { display: none; }
 }
 @media (pointer: coarse) {
+  @container (max-width: 119px) {
+    .day .tag:has(.defer-button)>svg { display: none; }
+  }
+  @container (max-width: 138px) {
+    .day .defer-button svg { display: block; }
+    .day .defer-button span { display: none; }
+  }
   .defer-button { min-width: 29px; height: 29px; margin-block: -6px; }
-  .tag:has(.defer-button):before { display: none; }
 }
 
 .deferred-badge {
