@@ -12,6 +12,7 @@ import { DeferralHistory } from './Deferral'
 import { GoalForm } from './GoalPanel'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
 import { PriorityPicker } from './Priority'
+import { TaskNameInput } from './TaskNameInput'
 import type { WeeklyRule } from './repeats'
 import type { Goal, Planner } from './goals'
 
@@ -72,8 +73,17 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       }, previous)
     }}>
       {task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />}
-      <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
-        value={task.title} onChange={e => update({ title: e.target.value })} />
+      <TaskNameInput value={task.title} today={today} categories={categories} source={!task.id && !previous ? data : undefined}
+        change={title => update({ title })}
+        reuse={({ title, category, priority, plannedStart, minutes, goalId, notes }) => {
+          // Preserve the destination chosen in the day timeline or goal panel.
+          update({
+            title, category, priority, notes,
+            goalId: initial.goalId ?? goalId,
+            plannedStart: initial.plannedStart ?? plannedStart,
+            minutes: initial.plannedStart ? initial.minutes : minutes,
+          })
+        }} />
       <div className="field">
         <strong>分类
           <button type="button" className="icon manage-categories" title="管理分类" aria-label="管理分类" aria-haspopup="dialog"

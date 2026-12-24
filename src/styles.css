@@ -222,6 +222,27 @@ input,textarea { border: 1px solid #dde3df; border-radius: 8px; min-width: 0; pa
 input:focus,textarea:focus { outline: 2px solid color-mix(in srgb, var(--meter) 25%, transparent); border-color: var(--accent); }
 textarea { display: block; resize: vertical; min-height: 70px; }
 .task-input { font-size: 16px; font-weight: 550; padding: 12px; }
+.task-name { position: relative; }
+.task-suggestions {
+  position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 5;
+  background: white; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 24px #122e201a, 0 1px 4px #122e2008; padding: 5px;
+}
+.suggestions-caption {
+  display: flex; justify-content: space-between; padding: 5px 9px 7px;
+  font-size: 12px; color: var(--accent); font-weight: 550;
+}
+.suggestions-caption span { font-weight: 400; color: var(--muted); }
+.task-suggestions [role=listbox] { max-height: min(216px, 34dvh); overflow-y: auto; overscroll-behavior: contain; }
+.task-suggestions [role=option] {
+  display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 9px;
+  cursor: pointer; border-radius: 7px; white-space: nowrap;
+}
+.task-suggestions [role=option]:hover,.task-suggestions [aria-selected=true] { background: var(--wash); }
+.task-suggestions i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.task-suggestions [role=option] span { flex: 1; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.task-suggestions small { color: var(--muted); font-size: 12px; }
+.task-suggestions small:first-of-type { color: var(--color); max-width: 26%; overflow: hidden; text-overflow: ellipsis; }
 .field { margin: 20px 0; }
 .field strong { display: flex; align-items: center; font-size: 13px; gap: 5px; margin-bottom: 9px; }
 .field svg { width: 15px; }
