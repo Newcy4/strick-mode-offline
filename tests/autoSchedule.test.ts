@@ -1,0 +1,97 @@
+import { deepEqual, equal } from 'node:assert/strict'
+import { test } from 'node:test'
+import { defaultRules, scheduleDay, scheduleRules } from '../src/autoSchedule'
+import { categoryOptions } from '../src/categories'
+import { activeTasks, type Task } from '../src/planner'
+
+const date = '2026-12-24' // Thursday
+const at = (time: string) => new Date(date + 'T' + time + ':00')
+const task = (id: string, patch: Partial<Task> = {}): Task => ({
+  id, title: id, date, category: 'work', minutes: 30, done: false, notes: '', ...patch,
+})
+const examples = [
+  task('A', { category: 'study', priority: 'important-urgent', minutes: 60 }),
+  task('B', { priority: 'important' }),
+  task('C', { category: 'fun', minutes: 60 }),
+  task('D', { category: 'health' }),
+  task('E', { priority: 'urgent', minutes: 40 }),
+]
+
+test('工作日先比较优先级，再比较分类，剩余时间不足时换段', () => {
+  const early = scheduleDay(examples, date, 'all', defaultRules, at('08:30'))
+  deepEqual(Object.fromEntries(early.starts), { A: '09:00', E: '10:00', B: '14:00', D: '18:00', C: '18:30' })
+  const later = scheduleDay(examples, date, 'all', defaultRules, at('09:50'))
+  deepEqual(Object.fromEntries(later.starts), { A: '10:00', E: '14:00', B: '14:40', D: '18:00', C: '18:30' })
+  equal(examples[0].plannedStart, undefined)
+})
+
+test('首次预留五分钟，之后向上对齐十分钟，放不下才允许超出十分钟', () => {
+  const rules = { ...defaultRules, workday: [{ start: '08:00', end: '09:00', categories: ['work'] as Task['category'][] }] }
+  const run = (time: string) => scheduleDay([task('a', { minutes: 15 }), task('b', { minutes: 10 })], date, 'all', rules, at(time))
+  deepEqual([...run('08:14').starts.values()], ['08:20', '08:40'])
+  deepEqual([...run('08:15').starts.values()], ['08:20', '08:40'])
+  deepEqual([...run('08:38').starts], [['a', '08:50']])
+  const late = (minutes: number, others: Task[] = []) =>
+    scheduleDay([task('a', { minutes }), ...others], date, 'all', rules, at('08:38')).starts
+  equal(late(20).get('a'), '08:50')
+  equal(late(21).size, 0)
+  equal(late(15, [task('busy', { plannedStart: '09:00' })]).size, 0)
+  equal(run('08:56').starts.size, 0)
+  equal(run('23:58').starts.size, 0)
+})
+
+test('筛选只影响待排项，避开隐藏和已完成的占用，跳过历史、取消及无时长任务', () => {
+  const tasks = [
+    task('hidden', { category: 'fun', plannedStart: '09:00', minutes: 25, done: true }),
+    task('busy', { plannedStart: '09:15', minutes: 18 }),
+    task('old'), task('new', { previousId: 'old', date: '2026-12-25' }),
+    task('cancel', { cancellation: { at: 1, reason: '' } }),
+    task('done', { done: true }), task('missing', { minutes: 0 }), task('study', { category: 'study' }),
+    task('a'), task('b'), task('c'),
+  ]
+  const result = scheduleDay(activeTasks(tasks), date, 'work', defaultRules, at('08:00'))
+  deepEqual([...result.starts], [['a', '09:40'], ['b', '10:10'], ['c', '14:00']])
+  equal(result.remaining, 1)
+})
+
+test('休息日 09:00–21:00 连续开放，新分类自动追加，排序独立可改', () => {
+  const saturday = '2026-12-26'
+  const categories = categoryOptions({ customCategories: [{ id: 'custom-x', label: '画画', tone: 'gold' }] })
+  const rules = scheduleRules(JSON.stringify(defaultRules), categories)
+  deepEqual(rules.categories, ['work', 'study', 'life', 'health', 'fun', 'custom-x'])
+  const tasks = [task('paint', { category: 'custom-x' }), task('plan', { minutes: 240 })].map(t => ({ ...t, date: saturday }))
+  const run = () => scheduleDay(tasks, saturday, 'all', rules, at('20:30'))
+  deepEqual([...run().starts], [['plan', '09:00'], ['paint', '13:00']])
+  rules.categories.reverse()
+  deepEqual([...run().starts], [['paint', '09:00'], ['plan', '09:30']])
+  const changed = { ...defaultRules, priorities: [...defaultRules.priorities].reverse() }
+  equal(scheduleDay(examples, date, 'all', changed, at('08:00')).starts.get('B'), '09:00')
+})
+
+test('无时段、无可用分类或过去的日期均不排程', () => {
+  for (const workday of [[], [{ start: '09:00', end: '11:00', categories: [] }]]) {
+    equal(scheduleDay(examples, date, 'all', { ...defaultRules, workday }, at('08:30')).starts.size, 0)
+  }
+  equal(scheduleDay(examples, date, 'all', defaultRules, new Date('2026-12-25T08:00:00')).starts.size, 0)
+})
+
+test('时段重叠或顺序打乱都不重复占用，等优先级保留待定顺序', () => {
+  const rules = { ...defaultRules, workday: [
+    { start: '10:00', end: '11:00', categories: 'all' as const },
+    { start: '09:05', end: '10:30', categories: 'all' as const },
+  ] }
+  const tasks = [task('first', { minutes: 60 }), task('second'), task('last')]
+  const result = scheduleDay(tasks, date, 'all', rules, at('07:00'))
+  deepEqual([...result.starts], [['first', '09:10'], ['second', '10:10'], ['last', '10:40']])
+})
+
+test('避开昨天跨夜的安排，晚间宽限不跨到第二天', () => {
+  const rules = { ...defaultRules, workday: [
+    { start: '00:00', end: '01:00', categories: 'all' as const },
+    { start: '23:50', end: '23:59', categories: 'all' as const },
+  ] }
+  const tasks = [task('yesterday', { date: '2026-12-23', plannedStart: '23:50', minutes: 43 }),
+    task('a', { minutes: 15 }), task('b', { minutes: 15 }), task('c', { minutes: 10 })]
+  const result = scheduleDay(tasks, date, 'all', rules, new Date('2026-12-23T23:59:00'))
+  deepEqual([...result.starts], [['a', '00:40'], ['c', '23:50']])
+})

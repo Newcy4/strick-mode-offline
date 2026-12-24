@@ -5,6 +5,7 @@ import { DeferButton, type DeferTarget } from './Deferral'
 import type { useDrag } from './drag'
 import { duration, isOverdue, priorityNames, type Task } from './planner'
 import { prioritySurface } from './Priority'
+import { ScheduleButton, type ScheduleProps } from './ScheduleButton'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
 import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step } from './timeline'
 
@@ -12,6 +13,7 @@ type DayProps = ReturnType<typeof useDrag<Task>> & {
   date: string
   today: string
   tasks: Task[]
+  schedule: ScheduleProps
   draft: Task
   nextById: Map<string, Task>
   categoryFor: (category: Task['category']) => CategoryOption
@@ -37,7 +39,7 @@ function blockStyle(start: number, minutes: number) {
   return { top: position(start), height: position(height) }
 }
 
-export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit, toggle, record, defer,
+export function DayView({ date, today, tasks, schedule, draft, nextById, categoryFor, edit, toggle, record, defer,
   start, drag, overUntimed, blocked }: DayProps) {
   const scroll = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -75,6 +77,13 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
     const height = grid.current!.getBoundingClientRect().height
     const padding = parseFloat(getComputedStyle(el).paddingTop)
     el.scrollTop = minute / dayMinutes * height - (center ? el.clientHeight / 2 - padding : 0)
+  }
+  const applySchedule: ScheduleProps['apply'] = result => {
+    schedule.apply(result)
+    if (!result.starts.size || overview) return
+    const first = Math.min(...Array.from(result.starts.values(), minutesOf))
+    const rect = scroll.current!.getBoundingClientRect()
+    if (first < minuteAt(grid.current!, rect.top) || first >= minuteAt(grid.current!, rect.bottom)) reveal(first - 30)
   }
   function changeZoom(next: number | 'fit') {
     // Keep the same time in focus, including when returning from the full day.
@@ -164,7 +173,7 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
       </> : <>
         <strong>已排 {events.length} 项</strong>{!!total && <span>预计 {duration(total)}</span>}
         {!events.length && <span>拖入任务或点空白处新建</span>}
-        <small>拉伸任务底边调整时长 · 每格 {step} 分钟</small>
+        <ScheduleButton key={date} date={date} {...schedule} apply={applySchedule} />
         {current && <button onClick={() => reveal(now, true)}><Crosshair />现在</button>}
       </>}
     </header>

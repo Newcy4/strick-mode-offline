@@ -35,11 +35,12 @@
 .day-chips small { font-size: 12px; color: var(--muted); margin-right: 4px; }
 .day-history { width: 14px; height: 14px; }
 .day-heading { gap: 10px; min-height: 46px; color: var(--muted); font-size: 12px; }
-.day-heading strong { font-weight: 600; font-size: 13px; color: var(--heading); }
-.day-heading small { font-size: inherit; margin-left: auto; }
-.day-heading button { padding: 5px 8px; color: var(--accent); }
-.day-heading button:hover { background: var(--wash); }
-.day-heading svg { width: 14px; height: 14px; }
+.day-heading>strong { font-weight: 600; font-size: 13px; color: var(--heading); white-space: nowrap; }
+.day-heading>span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-heading>button { padding: 5px 8px; color: var(--accent); }
+.day-heading>button:hover { background: var(--wash); }
+.day-heading>button svg { width: 14px; height: 14px; }
+.day-heading .schedule-trigger { margin-left: auto; font-weight: 550; }
 .day-timeline { position: relative; flex: 1; min-height: 0; --controls: 116px; }
 .day-scroll {
   position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--track) transparent;
@@ -171,8 +172,6 @@
 }
 @media (max-width: 900px) {
   .toolbar .day-year { display: none; }
-  .day-heading small { display: none; }
-  .day-heading button { margin-left: auto; }
 }
 @media (max-width: 720px) {
   .daily { --gutter: 48px; }
@@ -189,6 +188,8 @@
   .day-preview span { font-size: 11px; }
 }
 @media (max-width: 510px) {
+  .day-heading { gap: 5px; }
+  .day-heading>button { padding-inline: 5px; }
   .toolbar .view-switch span span { display: none; }
   .toolbar .view-switch button { min-width: 29px; padding: 0; }
 }

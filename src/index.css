@@ -8,6 +8,7 @@
 @import "./deferral.css" layer(board);
 @import "./statistics.css" layer(board);
 @import "./day-view.css" layer(board);
+@import "./schedule.css" layer(board);
 @import "./themes.css" layer(board);
 @import "./priority.css" layer(board);
 

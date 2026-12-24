@@ -8,7 +8,7 @@ import {
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import {
-  latestTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime, type PlanChange,
+  activeTasks, latestTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime, type PlanChange,
   monthNumber, monthOf, monthStart, monthTitle, move, priorCards, priorityNames, successors, weekday, weekdays, weekOf,
   type Task, type View,
 } from './planner'
@@ -28,6 +28,7 @@ import { isOpenRule, occurrence, project, revise, scopedPool, stackPool, type We
 import { RecycleBin } from './RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from './trash'
 import { DayView } from './DayView'
+import type { ScheduleResult } from './autoSchedule'
 import { planAt } from './timeline'
 import { useDrag } from './drag'
 import { ThemePicker, useTheme } from './Theme'
@@ -80,6 +81,8 @@ function App() {
   const nextById = successors(tasks)
   const latest = latestTasks(tasks, nextById)
   const active = latest.filter(t => !t.cancellation)
+  // A Sunday repeat can run into Monday even if its week has never been opened.
+  const scheduleSource = daily && cursor === week[0] ? project(data, [addDays(cursor, -7)]) : data
   const stops = (t: Task) => [...priorCards(t, byId), t]
   const isInPeriod = (date: string) => daily ? date === cursor : weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
   const period = week.includes(today) ? '本周' : '该周'
@@ -224,6 +227,14 @@ function App() {
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
     setEditing(undefined)
+  }
+  function applySchedule({ starts, message }: ScheduleResult) {
+    if (!starts.size) return notify(message, false)
+    const scheduled = tasks.map(task => {
+      const plannedStart = starts.get(task.id)
+      return plannedStart ? occurrence(task, { plannedStart, demo: false }) : task
+    })
+    commit({ ...data, tasks: scheduled }, message)
   }
   function remove(task: Task) {
     const previous = task.previousId && byId.get(task.previousId)
@@ -560,6 +571,7 @@ function App() {
         </button>
       </nav>
       {daily ? <DayView date={cursor} today={today} tasks={forDay(visible, cursor)} draft={newTask(cursor)}
+        schedule={{ active: scheduleSource === data ? active : activeTasks(scheduleSource.tasks), categories, filter: category, apply: applySchedule }}
         {...{ nextById, categoryFor, toggle, start, drag }} edit={setEditing} record={recordTime} defer={setDeferring}
         overUntimed={target?.zone === 'untimed'} blocked={!!blocked} /> :
         <div className="board-scroll" data-scroll ref={board}>

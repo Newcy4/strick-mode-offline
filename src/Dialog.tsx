@@ -24,9 +24,10 @@ export function Dialog({ title, close, children, action }: DialogProps) {
   </dialog>
 }
 
-export function AnchoredDialog({ anchor, title, className, close, children }: DialogProps & {
+export function AnchoredDialog({ anchor, title, className, close, children, preferBelow }: DialogProps & {
   anchor: HTMLElement
   className: string
+  preferBelow?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -38,7 +39,8 @@ export function AnchoredDialog({ anchor, title, className, close, children }: Di
       const left = (viewport?.offsetLeft ?? 0) + 8
       const bottom = top + (viewport?.height ?? innerHeight) - 16
       const right = left + (viewport?.width ?? innerWidth) - 16
-      dialog.style.maxHeight = bottom - top + 'px'
+      const spaceBelow = bottom - rect.bottom - 12
+      dialog.style.maxHeight = (preferBelow && spaceBelow >= 280 ? spaceBelow : bottom - top) + 'px'
       dialog.style.maxWidth = right - left + 'px'
       const { width, height } = dialog.getBoundingClientRect()
       const x = rect.left + rect.width / 2 - width / 2
@@ -58,7 +60,7 @@ export function AnchoredDialog({ anchor, title, className, close, children }: Di
       viewport?.removeEventListener('scroll', position)
       dialog.close()
     }
-  }, [anchor])
+  }, [anchor, preferBelow])
 
   return <dialog ref={ref} className={'anchored-dialog ' + className} aria-label={title}
     onClick={e => { if (e.target === e.currentTarget) close() }}
