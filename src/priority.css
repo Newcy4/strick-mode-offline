@@ -8,14 +8,14 @@
   --sample: #ec9bcf, #83e9eb, #b3a1fc;
 }
 [data-priority="urgent"] {
-  --film: transparent 30%, #e8b44421 37%, #ffe58d22 43%, #eebe4c24 50%, transparent 57%;
-  --sample: #e8b74c, #ffe99a, #e6b447;
+  --film: transparent 30%, #84909f2b 37%, #ffffff80 43%, #cdd5df29 47%, #8996a62b 51%, transparent 58%;
+  --sample: #909cae, #f8fbff 45%, #a0abba 80%, #cdd5de;
 }
 [data-priority] { isolation: isolate; }
 .day-chips [data-priority] { position: relative; }
 [data-priority]::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  background-color: rgb(255 255 255 / 8%);
+  background-color: rgb(255 255 255 / 30%);
   background-image:
     linear-gradient(118deg, transparent 36%, #fff2 39%, #ffffff7a 43%, #ffffff19 47%, transparent 48%, #ffffff4d 49%, transparent 52%),
     linear-gradient(118deg, var(--film));
