@@ -159,3 +159,7 @@
   .theme-preview { padding-left: 6px; height: 36px; background-size: 98% 100%; }
   .theme-preview i:not(:first-child) { display: none; }
 }
+
+@media (min-width: 1121px) {
+  .theme-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

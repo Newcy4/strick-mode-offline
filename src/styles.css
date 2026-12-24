@@ -833,7 +833,7 @@ button.goal-icon:hover,button.goal-icon[aria-expanded=true] { box-shadow: 0 0 0 
 .bin-empty svg { width: 30px; height: 30px; margin-bottom: 7px; color: var(--outline); }
 
 dialog:has(> .dialog-inner > .settings-body) {
-  width: min(560px, 94vw);
+  width: min(94vw, clamp(560px, 60vw, 960px));
   max-height: 92dvh;
   overflow: hidden;
 }
