@@ -81,6 +81,7 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
       {task.previousId && <History className="day-history" aria-label="已推迟" />}
       {isOverdue(task, today) && <DeferButton task={task} open={defer} />}
       {task.done && !task.actual && <TimeButton task={task} record={record} />}
+      {task.priority && <span className="priority-dot" title={priorityNames[task.priority]} aria-hidden="true" />}
       <TaskTick task={task} toggle={toggle} record={record} />
     </>
   }

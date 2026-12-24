@@ -422,15 +422,18 @@ function App() {
           {t.done && !t.actual && <TimeButton task={t} record={recordTime} />}
         </div>}
         {compact && deferButton}
-        {!compact && <TaskDuration task={t} />}
+        {!compact && <div className="card-meta">
+          <TaskDuration task={t} />
+          {(goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
+            {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
+              onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
+            {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
+            {hasNote && <NotePreview notes={t.notes} />}
+          </div>}
+        </div>}
         {inPool && t.repeat && !t.previousId && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
         {t.previousId && <DeferralBadge stops={stops(t)} />}
-        {!compact && (goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
-          {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
-            onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
-          {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
-          {hasNote && <NotePreview notes={t.notes} />}
-        </div>}
+        {priority && <span className="priority-dot" title={priority} aria-hidden="true" />}
         {!inPool && <TaskTick task={t} toggle={toggle} record={recordTime} />}
       </article>
     </div>
