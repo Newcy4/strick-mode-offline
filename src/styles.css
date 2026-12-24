@@ -61,6 +61,42 @@ aside {
 .pool-section .repeat-entry { margin-left: auto; margin-right: -6px; }
 .count { background: #e9eeea; font-size: 12px; font-weight: 600; color: #6c756e; padding: 2px 6px; border-radius: 6px; }
 .pool-list,.detail-list { overflow: auto; padding: 5px 4px 10px; margin: -5px -4px 0; }
+.pool-fold-entry {
+  flex: none; width: 100%; height: 36px; color: #68716e; font-size: 13px;
+}
+.pool-fold-entry svg,.pool-summary svg { width: 15px; height: 15px; }
+.pool-fold-entry:hover { background: var(--wash); color: var(--accent); }
+.pool-fold-entry .count { color: var(--accent); background: var(--wash); }
+.pool-summary {
+  justify-content: flex-start; gap: 8px; width: 100%; height: 41px; padding: 0 11px;
+  color: #414947; background: white; border: 1px solid var(--line); border-radius: 10px;
+  font-size: 13px; font-weight: 550;
+}
+.pool-summary:hover { border-color: var(--outline); }
+.pool-summary svg { color: var(--muted); }
+.pool-summary[aria-expanded=true] { position: sticky; top: 0; z-index: 1; }
+.pool-summary[aria-expanded=true] svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .pool-summary svg { transition: transform .16s ease; }
+}
+.pool-summary .count { margin-left: auto; background: var(--tint); color: var(--color); }
+.pool-summary i,.pool-fold-options i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.pool-group>.slot { margin-top: 7px; margin-left: 9px; }
+.pool-fold-picker { width: 268px; padding: 14px; }
+.pool-fold-picker header { justify-content: space-between; margin: -3px -4px 5px 2px; }
+.pool-fold-picker p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 2px 9px; }
+.pool-fold-options { max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
+.pool-fold-options label {
+  display: flex; align-items: center; gap: 9px; padding: 0 9px; height: 37px; border-radius: 8px;
+  font-size: 13px; cursor: pointer;
+}
+.pool-fold-options label:hover { background: var(--soft); }
+.pool-fold-options label:has(:checked) { background: var(--wash); }
+.pool-fold-options small { margin-left: auto; font-size: 12px; color: var(--muted); }
+.pool-fold-options input { order: 1; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.pool-fold-picker footer { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; justify-content: space-between; }
+.pool-fold-picker footer button { font-size: 13px; height: 32px; }
+.pool-fold-picker footer button:first-child { color: var(--accent); padding-inline: 4px; }
 .settings,.bin-entry { justify-content: flex-start; gap: 10px; padding: 10px; margin: 10px 0 16px -6px; color: #68716e; }
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 clamp(22px,2.3vw,44px) 26px; }
 .toolbar { flex-shrink: 0; height: 84px; gap: 16px; }

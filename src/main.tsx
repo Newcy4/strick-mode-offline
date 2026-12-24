@@ -15,6 +15,7 @@ import {
 import { categoryOptions, type Category } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
+import { PoolList } from './PoolList'
 import { prioritySurface } from './Priority'
 import { Dialog } from './Dialog'
 import { DeferButton, DeferPopover, DeferralBadge, LockedCard, type DeferTarget } from './Deferral'
@@ -383,6 +384,7 @@ function App() {
   })
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog')) return
       if (editing || recording || deferring || goalPanel || manager || settings || binOpen || statistics || detail || drag || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
@@ -507,12 +509,8 @@ function App() {
           <button className="icon repeat-entry" title="重复任务" aria-label="管理重复任务" onClick={() => openManager()}><Repeat2 /></button>
           <button className="icon" aria-label="添加到任务池" onClick={() => add('')}><Plus /></button>
         </header>
-        <div className="pool-list" data-scroll>
-          {pool.map(({ task, copies }) => card(task, 'pool', copies.length))}
-          {line('pool')}
-          {!pool.length && <p className="empty">把暂未安排的任务放在这里</p>}
-          <button className="add-here" onClick={() => add('')}><Plus />添加任务</button>
-        </div>
+        <PoolList pool={pool} categories={categories} line={before => line('pool', before)}
+          renderCard={({ task, copies }) => card(task, 'pool', copies.length)} />
       </section>
       <button className="bin-entry" aria-label="回收站" aria-haspopup="dialog" onClick={() => {
         setData(current => pruneTrash(current))
