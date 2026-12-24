@@ -65,7 +65,6 @@ export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
       setAnchor(e.currentTarget)
     }}>
       <ListCollapse />分类折叠
-      {folded.size > 0 && <span className="count">{folded.size}</span>}
     </button>
     {unsaved && <small role="alert">折叠设置未能保存，仅本次有效。</small>}
     {anchor && <AnchoredDialog anchor={anchor} className="pool-fold-picker" title="分类折叠" close={close}>
