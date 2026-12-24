@@ -17,6 +17,20 @@ const examples = [
   task('E', { priority: 'urgent', minutes: 40 }),
 ]
 
+test('工作日和休息日时段按开始、结束时间升序排列，相同时间保留原分类顺序', () => {
+  const slots = [
+    { start: '19:00', end: '21:00', categories: ['fun'] },
+    { start: '16:00', end: '18:00', categories: ['life'] },
+    { start: '09:00', end: '11:30', categories: ['work'] },
+    { start: '16:00', end: '17:00', categories: ['work'] },
+    { start: '16:00', end: '17:00', categories: ['study'] },
+  ]
+  const rules = scheduleRules(JSON.stringify({ ...defaultRules, workday: slots, weekend: slots }), categoryOptions({}))
+  const expected = [slots[2], slots[3], slots[4], slots[1], slots[0]]
+  deepEqual(rules.workday, expected)
+  deepEqual(rules.weekend, expected)
+})
+
 test('工作日先比较优先级，再比较分类，剩余时间不足时换段', () => {
   const early = scheduleDay(examples, date, 'all', defaultRules, at('08:30'))
   deepEqual(Object.fromEntries(early.starts), { A: '09:00', E: '10:00', B: '14:00', D: '18:00', C: '18:30' })

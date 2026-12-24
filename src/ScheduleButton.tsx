@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarClock, ChevronDown, GripVertical, Plus, Trash2, X } from 'lucide-react'
+import { CalendarClock, ChevronDown, ChevronRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
-  dayKind, defaultRules, scheduleDay, scheduleRules, validRules, windowError,
+  compareWindows, dayKind, defaultRules, scheduleDay, scheduleRules, validRules, windowError,
   type DayKind, type ScheduleResult, type ScheduleRules, type TimeWindow,
 } from './autoSchedule'
 import type { Category, CategoryOption } from './categories'
@@ -17,7 +17,41 @@ const kinds = { workday: '工作日', weekend: '休息日' }
 const names = { ...priorityNames, normal: '普通' }
 type SortItem<T> = { id: T; label: string; tone?: string; priority?: Task['priority'] }
 
-function OrderList<T extends string>({ title, items, change }: {
+function OrderList<T extends string>({ title, items, draft, edit, save }: {
+  title: string
+  items: SortItem<T>[]
+  draft?: T[]
+  edit: (order?: T[]) => void
+  save: (order: T[]) => void
+}) {
+  const label = '修改' + title + '顺序'
+  if (!draft) return <section className="schedule-summary">
+    <strong>{title}</strong>
+    <div>
+      {items.map((item, i) => <span key={item.id} className={item.tone}>
+        {i > 0 && <ChevronRight aria-hidden="true" />}
+        {item.priority ? <PriorityDot priority={item.priority} /> : <i />}
+        {item.label}
+      </span>)}
+    </div>
+    <button className="icon" aria-label={label} title={label} onClick={() => edit(items.map(item => item.id))}>
+      <Pencil />
+    </button>
+  </section>
+
+  const rank = new Map(draft.map((id, i) => [id, i]))
+  const ordered = [...items].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
+  return <section className="schedule-order" aria-label={label}>
+    <div className="schedule-order-head">
+      <strong>{title}</strong><span>拖动调整，越靠上越优先</span>
+      <button onClick={() => edit()}>取消</button>
+      <button onClick={() => { save(ordered.map(item => item.id)); edit() }}>保存</button>
+    </div>
+    <OrderEditor title={title} items={ordered} change={edit} />
+  </section>
+}
+
+function OrderEditor<T extends string>({ title, items, change }: {
   title: string
   items: SortItem<T>[]
   change: (order: T[]) => void
@@ -34,8 +68,7 @@ function OrderList<T extends string>({ title, items, change }: {
     move(item.id, before ? rest.findIndex(i => i.id === before) : rest.length)
   })
   const target = drag?.target?.zone === title ? drag.target : undefined
-  return <section className="schedule-order">
-    <strong>{title}</strong>
+  return <>
     <div data-zone={title} data-date="" data-end={target && !target.before || undefined}>
       {items.map((item, i) => <button key={item.id} data-sort-id={item.id}
         className={item.tone} aria-label={'移动' + title + ' ' + item.label}
@@ -53,7 +86,7 @@ function OrderList<T extends string>({ title, items, change }: {
       </button>)}
     </div>
     {drag && <div className="ghost" style={{ left: drag.x, top: drag.y }}>{drag.task.label}</div>}
-  </section>
+  </>
 }
 
 function Windows({ slots, categories, change }: {
@@ -62,8 +95,15 @@ function Windows({ slots, categories, change }: {
   change: (slots: TimeWindow[]) => void
 }) {
   const [expanded, setExpanded] = useState<number>()
+  function save(next: TimeWindow[], openIndex = expanded) {
+    // Keep the category picker attached to its time window when the row moves.
+    const open = openIndex === undefined ? undefined : next[openIndex]
+    next.sort(compareWindows)
+    setExpanded(open && next.indexOf(open))
+    change(next)
+  }
   function patch(index: number, update: Partial<TimeWindow>) {
-    change(slots.map((slot, i) => index === i ? { ...slot, ...update } : slot))
+    save(slots.map((slot, i) => index === i ? { ...slot, ...update } : slot))
   }
   return <>
     {slots.map((slot, i) => {
@@ -101,8 +141,7 @@ function Windows({ slots, categories, change }: {
       </div>
     })}
     <button className="schedule-add" onClick={() => {
-      change([...slots, { start: '09:00', end: '11:00', categories: 'all' }])
-      setExpanded(slots.length)
+      save([...slots, { start: '09:00', end: '11:00', categories: 'all' }], slots.length)
     }}><Plus />添加时段</button>
   </>
 }
@@ -120,11 +159,19 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
   const kind = dayKind(date)
   const [tab, setTab] = useState(kind)
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
+  const [priorityDraft, setPriorityDraft] = useState<ScheduleRules['priorities']>()
+  const [categoryDraft, setCategoryDraft] = useState<Category[]>()
+  const editingOrder = !!(priorityDraft || categoryDraft)
   const timer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   function update(patch: Partial<ScheduleRules>) {
     choose(JSON.stringify({ ...rules, ...patch }))
+  }
+  function close() {
+    setAnchor(undefined)
+    setPriorityDraft(undefined)
+    setCategoryDraft(undefined)
   }
   function run() {
     setAnchor(undefined)
@@ -147,12 +194,11 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
         if (!e.detail) setAnchor(button)
         else timer.current = window.setTimeout(() => setAnchor(button), 300)
       }}><CalendarClock />自动排程</button>
-    {anchor && preview && <AnchoredDialog anchor={anchor} title="自动排程" className="schedule-panel" preferBelow
-      close={() => setAnchor(undefined)}>
+    {anchor && preview && <AnchoredDialog anchor={anchor} title="自动排程" className="schedule-panel" preferBelow close={close}>
       <div className="schedule-head">
         <CalendarClock /><strong>自动排程</strong>
-        <button className="primary" disabled={!rows.length} onClick={run}>确认排程</button>
-        <button className="icon" aria-label="关闭" onClick={() => setAnchor(undefined)}><X /></button>
+        <button className="primary" disabled={!rows.length || editingOrder} onClick={run}>确认排程</button>
+        <button className="icon" aria-label="关闭" onClick={close}><X /></button>
       </div>
       <div className="schedule-body" data-scroll>
         <div className="schedule-status">
@@ -171,20 +217,21 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
         </div>
         <Windows key={tab} slots={rules[tab]} categories={ordered} change={slots => update({ [tab]: slots })} />
         <div className="schedule-sort">
-          <strong>排序规则</strong><span>拖动调整，越靠上越优先</span>
+          <strong>排序规则</strong>
         </div>
         <div className="schedule-lists">
-          <OrderList title="① 优先级" items={rules.priorities.map(id => ({
+          <OrderList title="优先级" items={rules.priorities.map(id => ({
             id, label: names[id], priority: id === 'normal' ? undefined : id,
           }))}
-            change={priorities => update({ priorities })} />
-          <OrderList title="② 分类" items={ordered} change={categories => update({ categories })} />
+            draft={priorityDraft} edit={setPriorityDraft} save={priorities => update({ priorities })} />
+          <OrderList title="分类" items={ordered}
+            draft={categoryDraft} edit={setCategoryDraft} save={categories => update({ categories })} />
         </div>
         <p>优先级相同时按分类，再按待定顺序。只排有预计用时的未完成任务，避开已有安排。</p>
         <p>今天预留 5 分钟，按整 10 分钟开始。当天放不下时，最多超出时段 10 分钟。</p>
       </div>
       <div className="schedule-foot">{unsaved ? <p role="alert">设置未能保存到浏览器。</p>
-        : '设置自动保存 · 双击「自动排程」可直接执行'}</div>
+        : editingOrder ? '请先保存或取消顺序调整，再确认排程' : '时段自动保存 · 双击「自动排程」可直接执行'}</div>
     </AnchoredDialog>}
   </>
 }

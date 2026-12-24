@@ -22,6 +22,10 @@ export const defaultRules: ScheduleRules = {
 
 export const dayKind = (date: string): DayKind => weekday(date) < 5 ? 'workday' : 'weekend'
 
+export function compareWindows(a: TimeWindow, b: TimeWindow) {
+  return a.start.localeCompare(b.start) || a.end.localeCompare(b.end)
+}
+
 export function validRules(value: string) {
   const rules = JSON.parse(value)
   const ids = (list: unknown) => Array.isArray(list) && list.every(id => typeof id === 'string')
@@ -37,7 +41,7 @@ export function scheduleRules(value: string, categories: CategoryOption[]): Sche
   function order<T>(saved: T[], defaults: T[]) {
     return [...new Set([...saved.filter(id => defaults.includes(id)), ...defaults])]
   }
-  const windows = (slots: TimeWindow[]): TimeWindow[] => slots.map(slot => ({
+  const windows = (slots: TimeWindow[]): TimeWindow[] => slots.sort(compareWindows).map(slot => ({
     ...slot, categories: slot.categories === 'all' ? 'all' : slot.categories.filter(id => available.includes(id)),
   }))
   return {
