@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
-import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Plus } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import type { CategoryOption } from './categories'
 import { DeferButton, type DeferTarget } from './Deferral'
 import type { useDrag } from './drag'
@@ -24,6 +24,8 @@ type DayProps = ReturnType<typeof useDrag<Task>> & {
 }
 
 const hours = Array.from({ length: dayMinutes / 60 + 1 }, (_, i) => i * 60)
+const baseHour = 96 // Pixels per hour at 100%.
+const zoomLevels = [25, 50, 75, 100, 125, 150]
 const position = (minute: number) => minute / dayMinutes * 100 + '%'
 function nowMinute() {
   const now = new Date()
@@ -39,6 +41,17 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
   start, drag, overUntimed, blocked }: DayProps) {
   const scroll = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
+  const focusMinute = useRef<number | undefined>(undefined)
+  const [zoom, setZoom] = useState<number | 'fit'>(100)
+  const [fitHour, setFitHour] = useState(0)
+  const overview = zoom === 'fit'
+  const hour = overview ? fitHour : baseHour * zoom / 100
+  const levels = ['fit' as const, ...zoomLevels.filter(level => baseHour * level / 100 > fitHour)]
+  const index = levels.indexOf(zoom)
+  const larger = levels[index + 1]
+  const smaller = levels[index - 1]
+  const labelInterval = [1, 2, 3, 4, 6, 12].find(n => n * hour >= 18) ?? 24
+  const fitLabel = overview ? '恢复 100% 缩放' : '查看全天（00:00 – 24:00）'
   const [now, setNow] = useState(nowMinute)
   const [hover, setHover] = useState<number>()
   const current = date === today
@@ -52,15 +65,42 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
   if (preview && from !== undefined) {
     guide = drag?.gesture?.kind === 'resize' ? Math.min(dayMinutes, from + preview.minutes) : from
   }
+  const labelGap = Math.max(step, 60 * 20 / hour)
   const showNow = current && (guide === undefined || Math.abs(now - guide) >= step)
+  const showNowLabel = showNow && (guide === undefined || Math.abs(now - guide) >= labelGap) &&
+    (!overview || Math.min(now, dayMinutes - now) >= labelGap)
 
   function reveal(minute: number, center = false) {
     const el = scroll.current!
-    el.scrollTop = minute / dayMinutes * grid.current!.clientHeight - (center ? el.clientHeight / 2 : 0)
+    const height = grid.current!.getBoundingClientRect().height
+    const padding = parseFloat(getComputedStyle(el).paddingTop)
+    el.scrollTop = minute / dayMinutes * height - (center ? el.clientHeight / 2 - padding : 0)
   }
+  function changeZoom(next: number | 'fit') {
+    // Keep the same time in focus, including when returning from the full day.
+    if (!overview) {
+      const rect = scroll.current!.getBoundingClientRect()
+      focusMinute.current = minuteAt(grid.current!, rect.top + rect.height / 2)
+    }
+    setHover(undefined)
+    setZoom(next)
+  }
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const fit = entry.contentRect.height / 24
+      setFitHour(fit)
+      setZoom(level => level !== 'fit' && baseHour * level / 100 <= fit ? 'fit' : level)
+    })
+    observer.observe(scroll.current!)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    if (zoom !== 'fit' && focusMinute.current !== undefined) reveal(focusMinute.current, true)
+  }, [zoom])
   useLayoutEffect(() => {
     // Only position the viewport on entry. Dropping or filtering must not jump it.
     const first = events[0]?.start
+    focusMinute.current = first ?? (current && now >= 420 ? now : 420)
     if (first !== undefined) reveal(first - 45)
     else if (current && now >= 420) reveal(now, true)
     else reveal(420)
@@ -128,43 +168,58 @@ export function DayView({ date, today, tasks, draft, nextById, categoryFor, edit
         {current && <button onClick={() => reveal(now, true)}><Crosshair />现在</button>}
       </>}
     </header>
-    <div ref={scroll} className="day-scroll" data-scroll onScroll={() => setHover(undefined)}>
-      <div className="time-grid" data-preview={!!preview || undefined} ref={grid} data-zone="timeline" data-date={date}
-        onPointerDown={e => { if (e.target === e.currentTarget) begin(e, draft, 'create') }}
-        onPointerMove={e => {
-          if (!drag && e.pointerType === 'mouse') {
-            setHover(e.target === e.currentTarget ? slot(minuteAt(e.currentTarget, e.clientY)) : undefined)
-          }
-        }}
-        onPointerLeave={() => setHover(undefined)}
-        onClick={e => {
-          if (e.target !== e.currentTarget) return
-          setHover(undefined)
-          edit({ ...draft, ...planAt(draft, minuteAt(e.currentTarget, e.clientY)) })
-        }}>
-        {hours.map(minute => <div key={minute} className="day-hour" style={{ top: position(minute) }}>
-          {(!showNow || Math.abs(now - minute) >= step) && <time>{clock(minute)}</time>}
-        </div>)}
-        {events.map(({ task, start: minute, column, columns }) => <article key={task.id} {...appearance(task)}
-          style={{ ...blockStyle(minute, task.minutes), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
-          onPointerDown={e => begin(e, task, 'move')}>
-          <div className="day-event" {...prioritySurface(task.priority)}>
-            <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
-            <time>{range(minute, task.minutes)}</time>
-            <small>{categoryFor(task.category).label}</small>
-            {actions(task)}
-            <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
-              onPointerDown={e => begin(e, task, 'resize')} onClick={e => e.stopPropagation()} />
+    <div className="day-timeline">
+      <div ref={scroll} className="day-scroll" data-scroll onScroll={() => setHover(undefined)}>
+        <div className="time-grid" data-preview={!!preview || undefined} ref={grid} data-zone="timeline" data-date={date}
+          style={{ '--hour': hour + 'px', height: overview ? '100%' : undefined } as CSSProperties}
+          data-compact={hour < 40 || undefined}
+          onPointerDown={e => { if (e.target === e.currentTarget) begin(e, draft, 'create') }}
+          onPointerMove={e => {
+            if (!drag && e.pointerType === 'mouse') {
+              setHover(e.target === e.currentTarget ? slot(minuteAt(e.currentTarget, e.clientY)) : undefined)
+            }
+          }}
+          onPointerLeave={() => setHover(undefined)}
+          onClick={e => {
+            if (e.target !== e.currentTarget) return
+            setHover(undefined)
+            edit({ ...draft, ...planAt(draft, minuteAt(e.currentTarget, e.clientY)) })
+          }}>
+          {hours.map(minute => <div key={minute} className="day-hour" style={{ top: position(minute) }}>
+            {minute % (labelInterval * 60) === 0 && (!showNowLabel || Math.abs(now - minute) >= labelGap) &&
+              <time>{clock(minute)}</time>}
+          </div>)}
+          <div className="day-events">
+            {events.map(({ task, start: minute, column, columns }) => <article key={task.id} {...appearance(task)}
+              style={{ ...blockStyle(minute, task.minutes), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
+              onPointerDown={e => begin(e, task, 'move')}>
+              <div className="day-event" {...prioritySurface(task.priority)}>
+                <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
+                <time>{range(minute, task.minutes)}</time>
+                <small>{categoryFor(task.category).label}</small>
+                {actions(task)}
+                <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
+                  onPointerDown={e => begin(e, task, 'resize')} onClick={e => e.stopPropagation()} />
+              </div>
+            </article>)}
           </div>
-        </article>)}
-        {showNow && <div className="day-now" style={{ top: position(now) }}><time>{clock(now)}</time></div>}
-        {preview && from !== undefined && drag && <div className={'day-preview ' + categoryFor(drag.task.category).tone}
-          data-priority={drag.task.priority} style={blockStyle(from, preview.minutes)}>
-          <strong>{drag.task.title || '新建任务'}</strong>
-          <span>{range(from, preview.minutes)}</span>
-        </div>}
-        {guide !== undefined && <div className="day-guide" style={{ top: position(guide) }}><time>{clock(guide)}</time></div>}
+          {showNow && <div className="day-now" style={{ top: position(now) }}>{showNowLabel && <time>{clock(now)}</time>}</div>}
+          {preview && from !== undefined && drag && <div className={'day-preview ' + categoryFor(drag.task.category).tone}
+            data-priority={drag.task.priority} style={blockStyle(from, preview.minutes)}>
+            <strong>{drag.task.title || '新建任务'}</strong>
+            <span>{range(from, preview.minutes)}</span>
+          </div>}
+          {guide !== undefined && <div className="day-guide" style={{ top: position(guide) }}><time>{clock(guide)}</time></div>}
+        </div>
       </div>
+      <div className="day-zoom" role="group" aria-label="时间轴缩放">
+        <button aria-label="放大时间轴" title="放大时间轴" disabled={!larger} onClick={() => larger && changeZoom(larger)}><Plus /></button>
+        <output aria-label="缩放比例">{overview ? '全天' : zoom + '%'}</output>
+        <button aria-label="缩小时间轴" title="缩小时间轴" disabled={overview} onClick={() => changeZoom(smaller)}><Minus /></button>
+      </div>
+      <button className="day-fit" aria-label={fitLabel} title={fitLabel} onClick={() => changeZoom(overview ? 100 : 'fit')}>
+        {overview ? <Minimize /> : <Maximize />}
+      </button>
     </div>
   </section>
 }

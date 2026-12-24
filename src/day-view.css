@@ -40,16 +40,30 @@
 .day-heading button { padding: 5px 8px; color: var(--accent); }
 .day-heading button:hover { background: var(--wash); }
 .day-heading svg { width: 14px; height: 14px; }
+.day-timeline { position: relative; flex: 1; min-height: 0; --controls: 116px; }
 .day-scroll {
-  overflow: auto; flex: 1; scrollbar-width: thin; scrollbar-color: var(--track) transparent;
+  position: absolute; inset: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--track) transparent;
   border-block: 1px solid var(--line); padding: 16px 8px 16px var(--gutter);
-  overscroll-behavior: contain;
+  overscroll-behavior: contain; overflow-anchor: none;
 }
+.day-zoom,.day-fit {
+  position: absolute; right: 16px; display: flex; align-items: center; padding: 2px;
+  border: 1px solid var(--line); border-radius: 10px; background: white;
+  box-shadow: 0 2px 8px #182c2412; color: var(--accent);
+}
+.day-zoom { top: 12px; }
+.day-zoom output { width: 38px; text-align: center; font-size: 12px; color: var(--caption); font-weight: 500; }
+.day-zoom button { width: 32px; height: 32px; }
+.day-fit { bottom: 12px; width: 38px; height: 38px; }
+.day-fit svg { width: 19px; height: 19px; }
+.day-zoom button:enabled:hover,.day-fit:hover { background: var(--wash); }
+.dragging :is(.day-zoom,.day-fit) { pointer-events: none; }
 .time-grid {
-  --hour: 96px;
   position: relative; height: calc(24 * var(--hour)); cursor: crosshair; isolation: isolate;
   background: repeating-linear-gradient(var(--track) 0 1px, transparent 1px calc(var(--hour) / 4)) 0 0 / 7px 100% no-repeat;
 }
+.time-grid[data-compact] { background: none; }
+.time-grid[data-compact] .day-hour::after { display: none; }
 .time-grid[data-preview]::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(var(--wash) 0 1px, transparent 1px calc(var(--hour) / 4));
@@ -74,8 +88,9 @@
 .day-now time { background: white; color: #ce413b; font-weight: 600; }
 .day-guide { border-color: var(--accent); z-index: 4; }
 .day-guide time { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.day-events { position: absolute; inset: 0 var(--controls) 0 0; pointer-events: none; }
 .time-grid article {
-  position: absolute; z-index: 2; padding: 1px 3px; min-height: 24px; container-type: size;
+  position: absolute; z-index: 2; padding: 1px 3px; container-type: size; pointer-events: auto;
 }
 .day-event,.day-preview {
   position: relative; height: 100%; overflow: hidden; padding: 0 16px;
@@ -107,6 +122,21 @@
   .day-event .tick { width: 15px; height: 15px; }
   .day-event .defer-button { height: 20px; }
 }
+@container (height < 21px) {
+  .day-event { border-radius: 4px; }
+  .day-event .day-name { line-height: 1; }
+  .day-event :is(.day-history,.time-button,.defer-button,.priority-dot) { display: none; }
+  .day-resize { height: 5px; }
+}
+@container (height < 14px) {
+  .day-event .day-name { font-size: 10px; }
+  .day-event :is(time,small,.tick),.day-resize::after { display: none; }
+  .day-resize { height: 40%; }
+}
+@container (height < 10px) {
+  .day-event { background: var(--dot); opacity: .8; }
+  .day-event .day-name { opacity: 0; width: 100%; height: 100%; }
+}
 @container (width < 440px) {
   .day-event { gap: 8px; padding-inline: 12px 9px; }
   .day-event small,.day-event .defer-button span { display: none; }
@@ -120,13 +150,16 @@
   .day-event :is(.day-history,.time-button,.defer-button) { display: none; }
 }
 .day-preview {
-  position: absolute; inset-inline: 3px; z-index: 3; pointer-events: none; min-height: 22px;
+  position: absolute; inset-inline: 3px; z-index: 3; pointer-events: none; container-type: size;
   background: color-mix(in srgb, var(--priority-tint, var(--tint)) 88%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--color), 0 5px 14px #15241e1c;
   font-size: 13px; white-space: nowrap;
 }
 .day-preview strong { overflow: hidden; text-overflow: ellipsis; }
 .day-preview span { font-weight: 500; font-size: 12px; }
+@container (height < 16px) {
+  .day-preview > * { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .day-preview,.dragging .day-guide { transition: top 75ms cubic-bezier(.2,.85,.3,1), height 75ms ease-out; }
 }
@@ -143,6 +176,10 @@
 }
 @media (max-width: 720px) {
   .daily { --gutter: 48px; }
+  .day-timeline { --controls: 48px; }
+  .day-zoom,.day-fit { right: 8px; }
+  .day-zoom { flex-direction: column; }
+  .day-zoom output { font-size: 11px; width: 32px; }
   .day-scroll { padding-right: 0; }
   .day-hour time,.day-guide time,.day-now time { right: calc(100% + 3px); font-size: 11px; padding-inline: 4px; }
   .day-rack { gap: 5px; padding: 3px 4px 3px 9px; font-size: 12px; }
