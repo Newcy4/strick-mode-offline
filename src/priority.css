@@ -8,7 +8,7 @@
   --sample: #ec9bcf, #83e9eb, #b3a1fc;
 }
 [data-priority="urgent"] {
-  --film: transparent 28%, #cbdbea47 37%, #ffffffb3 43%, #edf5fc40 47%, #c7d9eb40 51%, transparent 60%;
+  --film: transparent 28%, #cbdbea1c 37%, #ffffffb3 43%, #edf5fc20 47%, #c7d9eb19 51%, transparent 60%;
   --sample: #a6b7cb, #fff 45%, #b4c3d4 80%, #e3eaf2;
 }
 [data-priority] {
