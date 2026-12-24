@@ -121,7 +121,7 @@
 }
 .day-preview {
   position: absolute; inset-inline: 3px; z-index: 3; pointer-events: none; min-height: 22px;
-  background: color-mix(in srgb, var(--tint) 88%, transparent);
+  background: color-mix(in srgb, var(--priority-tint, var(--tint)) 88%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--color), 0 5px 14px #15241e1c;
   font-size: 13px; white-space: nowrap;
 }

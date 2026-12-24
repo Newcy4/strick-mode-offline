@@ -8,14 +8,20 @@
   --sample: #ec9bcf, #83e9eb, #b3a1fc;
 }
 [data-priority="urgent"] {
-  --film: transparent 30%, #84909f2b 37%, #ffffff80 43%, #cdd5df29 47%, #8996a62b 51%, transparent 58%;
-  --sample: #909cae, #f8fbff 45%, #a0abba 80%, #cdd5de;
+  --film: transparent 28%, #cbdbea47 37%, #ffffffb3 43%, #edf5fc40 47%, #c7d9eb40 51%, transparent 60%;
+  --sample: #a6b7cb, #fff 45%, #b4c3d4 80%, #e3eaf2;
 }
-[data-priority] { isolation: isolate; }
+[data-priority] {
+  isolation: isolate;
+  --priority-tint: color-mix(in srgb, var(--tint) 30%, white);
+}
+/* Keep the lighter base independent of the moving reflection. */
+:where(.card:not(.pool), .ghost, .day-event)[data-priority] {
+  background-color: var(--priority-tint);
+}
 .day-chips [data-priority] { position: relative; }
 [data-priority]::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  background-color: rgb(255 255 255 / 30%);
   background-image:
     linear-gradient(118deg, transparent 36%, #fff2 39%, #ffffff7a 43%, #ffffff19 47%, transparent 48%, #ffffff4d 49%, transparent 52%),
     linear-gradient(118deg, var(--film));
