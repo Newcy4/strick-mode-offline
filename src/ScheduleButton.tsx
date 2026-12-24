@@ -120,7 +120,9 @@ function Windows({ slots, categories, change }: {
           <TimePicker value={slot.end} label={label + ' 结束时间'} onChange={end => patch(i, { end })} />
           <button className="schedule-selection" aria-expanded={expanded === i} title={summary}
             aria-label={label + ' 分类 ' + summary} onClick={() => setExpanded(expanded === i ? undefined : i)}>
-            <span>{summary}</span><ChevronDown />
+            <span>{all || !selected.length ? summary : selected.map(c =>
+              <span key={c.id} className={c.tone}><i />{c.label}</span>)}</span>
+            <ChevronDown />
           </button>
           <button className="icon" aria-label={'删除' + label} onClick={() => {
             change(slots.filter((_, index) => index !== i))
@@ -186,7 +188,7 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
   const ordered = rules.categories.map(id => categories.find(c => c.id === id)!)
   return <>
     <button className="schedule-trigger" aria-haspopup="dialog" aria-expanded={!!anchor}
-      title="单击设置排程，双击直接排程" onClick={e => {
+      title={rules.pendingOnly ? '单击设置排程，双击安排待定任务' : '单击设置排程，双击重排未完成任务'} onClick={e => {
         const button = e.currentTarget
         window.clearTimeout(timer.current)
         if (e.detail === 2) return run()
@@ -197,6 +199,10 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
     {anchor && preview && <AnchoredDialog anchor={anchor} title="自动排程" className="schedule-panel" preferBelow close={close}>
       <div className="schedule-head">
         <CalendarClock /><strong>自动排程</strong>
+        <button className="board-switch" role="switch" aria-checked={rules.pendingOnly}
+          onClick={() => update({ pendingOnly: !rules.pendingOnly })}>
+          <i aria-hidden="true" />仅处理待定任务
+        </button>
         <button className="primary" disabled={!rows.length || editingOrder} onClick={run}>确认排程</button>
         <button className="icon" aria-label="关闭" onClick={close}><X /></button>
       </div>
@@ -204,7 +210,11 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
         <div className="schedule-status">
           <span>{date.slice(5).replace('-', '/')} · {kinds[kind]} · {scope}</span>
           {rows.length > 0 ? <details>
-            <summary>可安排 {rows.length} 项{preview.remaining > 0 && '，剩余 ' + preview.remaining + ' 项待定'}<ChevronDown /></summary>
+            <summary>可安排 {rows.length} 项
+              {preview.remaining > 0 && '，' + preview.remaining + ' 项待定'}
+              {preview.unchanged > 0 && '，' + preview.unchanged + ' 项保留原时间'}
+              <ChevronDown />
+            </summary>
             {rows.map(({ task, start }) => <div key={task.id}>
               <time>{range(minutesOf(start), task.minutes)}</time><span>{task.title}</span>
             </div>)}
@@ -227,11 +237,9 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
           <OrderList title="分类" items={ordered}
             draft={categoryDraft} edit={setCategoryDraft} save={categories => update({ categories })} />
         </div>
-        <p>优先级相同时按分类，再按待定顺序。只排有预计用时的未完成任务，避开已有安排。</p>
-        <p>今天预留 5 分钟，按整 10 分钟开始。当天放不下时，最多超出时段 10 分钟。</p>
       </div>
       <div className="schedule-foot">{unsaved ? <p role="alert">设置未能保存到浏览器。</p>
-        : editingOrder ? '请先保存或取消顺序调整，再确认排程' : '时段自动保存 · 双击「自动排程」可直接执行'}</div>
+        : editingOrder ? '请先保存或取消顺序调整，再确认排程' : '开关和时段自动保存 · 双击「自动排程」直接执行'}</div>
     </AnchoredDialog>}
   </>
 }

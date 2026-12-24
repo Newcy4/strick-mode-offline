@@ -5,11 +5,13 @@ import { clock, dayMinutes, minutesOf, step } from './timeline'
 export type DayKind = 'workday' | 'weekend'
 export type TimeWindow = { start: string; end: string; categories: Category[] | 'all' }
 export type ScheduleRules = {
+  pendingOnly: boolean
   priorities: (Priority | 'normal')[]
   categories: Category[]
 } & Record<DayKind, TimeWindow[]>
 
 export const defaultRules: ScheduleRules = {
+  pendingOnly: true,
   priorities: ['important-urgent', 'urgent', 'important', 'normal'],
   categories: ['work', 'study', 'life', 'health', 'fun'],
   workday: [
@@ -45,6 +47,8 @@ export function scheduleRules(value: string, categories: CategoryOption[]): Sche
     ...slot, categories: slot.categories === 'all' ? 'all' : slot.categories.filter(id => available.includes(id)),
   }))
   return {
+    // Settings saved before the switch was introduced must not move existing plans.
+    pendingOnly: stored.pendingOnly !== false,
     priorities: order(stored.priorities, defaultRules.priorities),
     categories: order(stored.categories, [...defaultRules.categories, ...available]),
     workday: windows(stored.workday),
@@ -69,63 +73,96 @@ function firstFree(start: number, minutes: number, busy: Interval[]) {
   return cursor
 }
 
+function findStart(task: Task, windows: TimeWindow[], earliest: number, busy: Interval[]) {
+  let full = Infinity
+  let extended = Infinity
+  for (const slot of windows) {
+    if (slot.categories !== 'all' && !slot.categories.includes(task.category)) continue
+    const from = Math.max(earliest, minutesOf(slot.start))
+    const end = minutesOf(slot.end)
+    const candidate = firstFree(from, task.minutes, busy)
+    const finish = candidate + task.minutes
+    if (finish <= end) full = Math.min(full, candidate)
+    else if (candidate < end && finish <= Math.min(end + 10, dayMinutes)) extended = Math.min(extended, candidate)
+  }
+  // Prefer a complete fit later in the day to overrunning an earlier window.
+  return Number.isFinite(full) ? full : extended
+}
+
 export type ScheduleResult = {
   starts: Map<string, string>
   remaining: number
+  unchanged: number
   message: string
 }
 
-// Pass all active tasks, including hidden ones. Only the waiting list respects the filter.
+// Pass all active tasks, including hidden ones. Only the candidates respect the filter.
 export function scheduleDay(active: Task[], date: string, filter: Category | 'all', rules: ScheduleRules,
   now = new Date()): ScheduleResult {
   const today = dateKey(now)
   const windows = rules[dayKind(date)]
   const starts = new Map<string, string>()
-  const waiting = active.filter(t => t.date === date && !t.plannedStart && !t.done &&
+  const candidates = active.filter(t => t.date === date && !t.done && (!rules.pendingOnly || !t.plannedStart) &&
     (filter === 'all' || t.category === filter))
-  const skip = (message: string) => ({ starts, remaining: waiting.length, message })
+  const pending = candidates.filter(t => !t.plannedStart).length
+  const skip = (message: string) => ({ starts, remaining: pending, unchanged: candidates.length - pending, message })
   if (!windows.length) return skip('请先添加可用时段')
   if (windows.some(windowError)) return skip('请检查时段的时间和分类')
   if (date < today) return skip('过去的日期不可排程')
-  if (!waiting.length) return skip('没有待排的未完成任务')
-  if (!waiting.some(t => t.minutes > 0)) return skip('请先填写任务的预计用时')
+  if (!candidates.length) return skip(rules.pendingOnly ? '没有待排的未完成任务' : '没有未完成任务')
+  if (!candidates.some(t => t.minutes > 0)) return skip('请先填写任务的预计用时')
 
   const yesterday = addDays(date, -1)
-  const busy: Interval[] = []
+  const original = new Map<Task, Interval>()
   for (const task of active) {
     if (!task.plannedStart || (task.date !== date && task.date !== yesterday)) continue
     const start = minutesOf(task.plannedStart) - (task.date === yesterday ? dayMinutes : 0)
     const end = start + (task.minutes || step)
-    if (end > 0) busy.push({ start, end })
+    if (end > 0) original.set(task, { start, end })
   }
-  busy.sort((a, b) => a.start - b.start)
 
   // The buffer applies only to the current clock. Back-to-back tasks need no extra gap.
   const earliest = date === today ? now.getHours() * 60 + now.getMinutes() + 5 : 0
   const priority = (task: Task) => rules.priorities.indexOf(task.priority ?? 'normal')
-  waiting.sort((a, b) => priority(a) - priority(b) || rules.categories.indexOf(a.category) - rules.categories.indexOf(b.category))
-  for (const task of waiting) {
-    if (!task.minutes) continue
-    let full = Infinity
-    let extended = Infinity
-    for (const slot of windows) {
-      if (slot.categories !== 'all' && !slot.categories.includes(task.category)) continue
-      const from = Math.max(earliest, minutesOf(slot.start))
-      const end = minutesOf(slot.end)
-      const candidate = firstFree(from, task.minutes, busy)
-      const finish = candidate + task.minutes
-      if (finish <= end) full = Math.min(full, candidate)
-      else if (candidate < end && finish <= Math.min(end + 10, dayMinutes)) extended = Math.min(extended, candidate)
+  candidates.sort((a, b) => priority(a) - priority(b) || rules.categories.indexOf(a.category) - rules.categories.indexOf(b.category))
+  const movable = new Set(candidates.filter(t => t.minutes > 0))
+  let retry: boolean
+  do {
+    retry = false
+    starts.clear()
+    const busy: Interval[] = []
+    for (const [task, block] of original) if (!movable.has(task)) busy.push(block)
+    busy.sort((a, b) => a.start - b.start)
+    for (const task of movable) {
+      const start = findStart(task, windows, earliest, busy)
+      const old = original.get(task)
+      let block: Interval
+      if (Number.isFinite(start)) {
+        block = { start, end: start + task.minutes }
+        // Unchanged times still occupy space, but must not mark a repeat as adjusted.
+        if (start !== old?.start) starts.set(task.id, clock(start))
+      } else {
+        if (!old) continue
+        // Overflow keeps its original slot. If another placement used it, lock
+        // that slot and retry. Each retry removes one task from the movable set.
+        if (busy.some(b => b.start < old.end && old.start < b.end)) {
+          movable.delete(task)
+          retry = true
+          break
+        }
+        block = old
+      }
+      const index = busy.findIndex(b => b.start > block.start)
+      busy.splice(index < 0 ? busy.length : index, 0, block)
     }
-    // Prefer a complete fit later in the day to overrunning an earlier window.
-    const start = Number.isFinite(full) ? full : extended
-    if (!Number.isFinite(start)) continue
-    starts.set(task.id, clock(start))
-    const index = busy.findIndex(block => block.start > start)
-    busy.splice(index < 0 ? busy.length : index, 0, { start, end: start + task.minutes })
-  }
-  const remaining = waiting.length - starts.size
-  const message = starts.size ? '已排程 ' + starts.size + ' 项' + (remaining ? '，仍有 ' + remaining + ' 项待定' : '')
-    : '没有能容纳待排任务的匹配时段'
-  return { starts, remaining, message }
+  } while (retry)
+
+  const remaining = candidates.filter(t => !t.plannedStart && !starts.has(t.id)).length
+  const unchanged = candidates.length - starts.size - remaining
+  const message = [
+    starts.size ? '已排程 ' + starts.size + ' 项' : remaining ? '没有合适的空档' : '',
+    remaining && remaining + ' 项待定',
+    unchanged && unchanged + ' 项保留原时间',
+  ].filter(Boolean).join('，')
+  return { starts, remaining, unchanged, message }
 }

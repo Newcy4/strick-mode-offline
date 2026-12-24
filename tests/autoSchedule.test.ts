@@ -1,6 +1,6 @@
 import { deepEqual, equal } from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaultRules, scheduleDay, scheduleRules } from '../src/autoSchedule'
+import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/autoSchedule'
 import { categoryOptions } from '../src/categories'
 import { activeTasks, type Task } from '../src/planner'
 
@@ -108,4 +108,68 @@ test('避开昨天跨夜的安排，晚间宽限不跨到第二天', () => {
     task('a', { minutes: 15 }), task('b', { minutes: 15 }), task('c', { minutes: 10 })]
   const result = scheduleDay(tasks, date, 'all', rules, new Date('2026-12-23T23:59:00'))
   deepEqual([...result.starts], [['a', '00:40'], ['c', '23:50']])
+})
+
+const replan = { ...defaultRules, pendingOnly: false }
+
+test('已有设置默认仅处理待定任务，关闭开关后连同上午未完成的任务一起重排', () => {
+  const saved = JSON.stringify({ ...defaultRules, pendingOnly: undefined, priorities: ['urgent', 'important-urgent'] })
+  equal(validRules(saved), true)
+  const rules = scheduleRules(saved, categoryOptions({}))
+  equal(rules.pendingOnly, true)
+  equal(rules.priorities[0], 'urgent')
+  const tasks = [
+    task('上午', { plannedStart: '09:00', priority: 'urgent' }),
+    task('下午', { plannedStart: '14:00' }),
+    task('待定', { priority: 'important' }),
+  ]
+  const run = (settings: typeof defaultRules) => scheduleDay(tasks, date, 'all', settings, at('13:38'))
+  deepEqual([...run(rules).starts], [['待定', '14:30']])
+  const updated = scheduleRules(JSON.stringify(replan), categoryOptions({}))
+  deepEqual([...run(updated).starts], [['上午', '14:00'], ['待定', '14:30'], ['下午', '15:00']])
+  equal(tasks[0].plannedStart, '09:00')
+})
+
+test('重排避开已完成、筛选外和无预计用时的任务，不修改开始时间未变的任务', () => {
+  const tasks = [
+    task('完成', { plannedStart: '14:00', done: true }),
+    task('其他分类', { plannedStart: '14:30', category: 'study' }),
+    task('未估时', { plannedStart: '15:00', minutes: 0 }),
+    task('原时间合适', { plannedStart: '15:20' }),
+    task('上午', { plannedStart: '10:00' }),
+  ]
+  const result = scheduleDay(tasks, date, 'work', replan, at('13:00'))
+  deepEqual([...result.starts], [['上午', '15:50']])
+  equal(result.remaining, 0)
+  equal(result.unchanged, 2)
+})
+
+test('重排放不下时保留原时间，重新寻找空档，仍放不下的待定任务留在队列', () => {
+  const tasks = [
+    task('优先', { priority: 'urgent', minutes: 90 }),
+    task('原位', { plannedStart: '13:20', minutes: 120 }),
+    task('待定溢出', { minutes: 60 }),
+    task('上午溢出', { plannedStart: '09:00', minutes: 70 }),
+  ]
+  const result = scheduleDay(tasks, date, 'all', replan, at('13:00'))
+  deepEqual([...result.starts], [['优先', '15:20']])
+  equal(result.remaining, 1)
+  equal(result.unchanged, 2)
+  equal(tasks[1].plannedStart, '13:20')
+})
+
+test('保留原位可能引起连续冲突，最终不会挤占任何原位，也不会产生空修改', () => {
+  const tasks = [
+    task('待定', { priority: 'urgent', minutes: 70 }),
+    task('原位1', { plannedStart: '14:00', minutes: 65, category: 'life' }),
+    task('原位2', { plannedStart: '15:10', minutes: 65, category: 'life' }),
+  ]
+  const rules = { ...replan, workday: [defaultRules.workday[1]] }
+  const result = scheduleDay(tasks, date, 'all', rules, at('13:00'))
+  equal(result.starts.size, 0)
+  equal(result.remaining, 1)
+  equal(result.unchanged, 2)
+  const unchanged = scheduleDay([task('已排', { plannedStart: '14:00' })], date, 'all', rules, at('13:00'))
+  equal(unchanged.starts.size, 0)
+  equal(unchanged.unchanged, 1)
 })
