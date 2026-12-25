@@ -1,3 +1,4 @@
+import { BoardSwitch } from './components/BoardSwitch'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -610,11 +611,10 @@ function App() {
     {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
       <div className="settings-body">
         <ThemePicker {...appearance} />
-        <button className="board-switch" role="switch" aria-checked={order.pendingFirst} aria-label="优先显示未完成"
-          onClick={order.toggle}>
+        <BoardSwitch checked={order.pendingFirst} label="优先显示未完成" toggle={order.toggle}>
           <span><strong>优先显示未完成</strong><small>每天的已完成任务自动排到下方，关闭后恢复手动顺序。</small></span>
           <i aria-hidden="true" />
-        </button>
+        </BoardSwitch>
         {order.unsaved && <p role="alert">浏览器未能保存排序偏好，本次页面仍可使用。</p>}
         <div className="options">
           <h3>本地数据</h3>

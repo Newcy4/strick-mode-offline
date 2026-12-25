@@ -1,3 +1,4 @@
+import { centerPreview, showPreview } from './components/preview'
 import { DatePicker } from './components/DatePicker'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
@@ -126,38 +127,16 @@ export function DeferralHistory({ stops, categories, label = '推迟记录' }: {
     if (!preview) return
     const box = panel.current!
     const anchor = preview.anchor.getBoundingClientRect()
-    // The history list and the editor both scroll. Use the top layer to avoid clipping.
-    box.showPopover()
+    const cleanup = showPreview(box, () => setPreview(undefined))
     const space = Math.max(anchor.top, innerHeight - anchor.bottom)
     box.style.setProperty('--preview-height', Math.max(60, space - 42) + 'px')
-    const { width, height } = box.getBoundingClientRect()
-    const center = anchor.left + anchor.width / 2
-    const left = Math.max(8, Math.min(center - width / 2, innerWidth - width - 8))
+    const { height, arrowX } = centerPreview(box, anchor)
     const below = anchor.top < height + 18 && innerHeight - anchor.bottom > anchor.top
     box.classList.toggle('below', below)
-    box.style.left = left + 'px'
     box.style.top = (below ? anchor.bottom + 10 : anchor.top - height - 10) + 'px'
-    box.style.setProperty('--arrow-x', center - left + 'px')
+    box.style.setProperty('--arrow-x', arrowX + 'px')
 
-    function dismiss(event?: Event) {
-      if (event?.target instanceof Node && box.contains(event.target)) return
-      setPreview(undefined)
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      dismiss()
-    }
-    window.addEventListener('keydown', escape, true)
-    window.addEventListener('scroll', dismiss, true)
-    window.addEventListener('resize', dismiss)
-    return () => {
-      window.removeEventListener('keydown', escape, true)
-      window.removeEventListener('scroll', dismiss, true)
-      window.removeEventListener('resize', dismiss)
-      box.hidePopover()
-    }
+    return cleanup
   }, [preview])
 
   return <section className="deferral-history" aria-label="推迟记录">

@@ -1,3 +1,4 @@
+import { BoardSwitch } from './components/BoardSwitch'
 import { useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
 import { DeferralHistory } from './Deferral'
@@ -77,9 +78,9 @@ function CategoryChart({ items, select, completedOnly, toggle, byTime, setByTime
   const empty = items.some(g => g.total) ? '未估时' : '暂无完成'
   return <section className="stat-chart">
     <div className="stat-heading stat-category-heading"><h3>分类分布</h3>
-      <button className="board-switch" role="switch" aria-checked={completedOnly} onClick={toggle}>
+      <BoardSwitch checked={completedOnly} toggle={toggle}>
         <i />仅已完成
-      </button>
+      </BoardSwitch>
       <div className="view-switch">
         <button aria-pressed={byTime} onClick={() => setByTime(true)}>用时</button>
         <button aria-pressed={!byTime} onClick={() => setByTime(false)}>任务数</button>

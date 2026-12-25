@@ -1,3 +1,4 @@
+import { BoardSwitch } from './components/BoardSwitch'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarClock, ChevronDown, ChevronRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
@@ -187,10 +188,9 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
     {anchor && preview && <AnchoredDialog anchor={anchor} title="自动排程" className="schedule-panel" preferBelow close={close}>
       <div className="schedule-head">
         <CalendarClock /><strong>自动排程</strong>
-        <button className="board-switch" role="switch" aria-checked={rules.pendingOnly}
-          onClick={() => update({ pendingOnly: !rules.pendingOnly })}>
+        <BoardSwitch checked={rules.pendingOnly} toggle={() => update({ pendingOnly: !rules.pendingOnly })}>
           <i aria-hidden="true" />仅处理待定任务
-        </button>
+        </BoardSwitch>
         <button className="primary" disabled={!rows.length || editingOrder} onClick={run}>确认排程</button>
         <button className="icon" aria-label="关闭" onClick={close}><X /></button>
       </div>
