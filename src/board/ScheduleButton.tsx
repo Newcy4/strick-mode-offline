@@ -74,7 +74,7 @@ function OrderEditor<T extends string>({ title, items, change }: {
         <b>{item.label}</b>
       </button>)}
     </div>
-    {drag && <div className="ghost" style={{ left: drag.x, top: drag.y }}>{drag.task.label}</div>}
+    {drag && <div className="ghost" ref={drag.ghostRef}>{drag.task.label}</div>}
   </>
 }
 

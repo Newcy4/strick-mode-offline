@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { parseJson } from '../lib/json'
 
 export function usePreference<T extends string>(key: string, fallback: T, valid: (value: string) => boolean) {
@@ -34,7 +34,7 @@ export function usePreference<T extends string>(key: string, fallback: T, valid:
 export function useJsonPreference<T>(key: string, fallback: T, valid: (value: unknown) => value is T) {
   const { value, choose, unsaved } = usePreference<string>(key, '', () => true)
   return {
-    value: parseJson(value, fallback, valid),
+    value: useMemo(() => parseJson(value, fallback, valid), [value, fallback, valid]),
     choose: (next: T) => choose(JSON.stringify(next)),
     unsaved,
   }

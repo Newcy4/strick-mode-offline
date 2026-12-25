@@ -17,7 +17,14 @@ export function taskDrop(board: ReturnType<typeof boardData>, task: Task, target
   const { projected, byId, pool, pendingFirst } = board
   const { tasks, goals } = projected
   const { minute, zone, date } = target
-  if (byId.get(task.id)?.cancellation) return
+  // A storage event can replace the board between pointerdown and release.
+  // Never write a stale copy or move a different step of the same task.
+  if (task.id) {
+    const latest = byId.get(task.id)
+    if (!latest || latest.cancellation || latest.date !== task.date ||
+      latest.previousId !== task.previousId || latest.done !== task.done || board.nextById.has(task.id)) return
+    task = latest
+  }
   if (!canSchedule(task, date, today)) return { kind: 'blocked' }
 
   if (minute !== undefined || zone === 'untimed') {

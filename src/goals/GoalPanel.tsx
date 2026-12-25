@@ -142,7 +142,7 @@ export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions,
       {!goals.length && <div className="no-goals"><Target /><h3>给日常任务一个方向</h3><p>例如，设定每周运动 3 次，完成关联的任务就能看到进度。</p></div>}
       {target && !target.before && <div className="insert-end" />}
     </div>
-    {drag && <div className="ghost health" style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
+    {drag && <div className="ghost health" ref={drag.ghostRef}>{drag.task.title}</div>}
     {form && <GoalForm initial={form === 'new' ? undefined : form} save={save} close={() => setForm(undefined)}
       remove={form === 'new' ? undefined : () => remove(form)} />}
     {link && <LinkTasks key={link.id} cursor={cursor} goal={link} tasks={tasks} close={() => setLinkId(undefined)}

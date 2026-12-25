@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 
 type Hit = { zone: string; before?: string; minute?: number }
-type Drag<T, Target, Gesture> = { task: T; x: number; y: number; target?: Target; gesture?: Gesture }
+type Drag<T, Target, Gesture> = {
+  task: T
+  target?: Target
+  gesture?: Gesture
+  ghostRef: (element: HTMLDivElement | null) => void
+}
 
 const holdMs = 500
 const touchSlop = 8
@@ -38,6 +43,8 @@ export function useDrag<T, Target extends Hit, Gesture = never>(
   onMove: (task: T, target: Target, gesture?: Gesture) => void,
 ) {
   const [drag, setDrag] = useState<Drag<T, Target, Gesture>>()
+  const dropHandler = useRef(onMove)
+  useLayoutEffect(() => { dropHandler.current = onMove }, [onMove])
   const cancel = useRef<(() => void) | null>(null)
   useEffect(() => () => cancel.current?.(), [])
 
@@ -53,6 +60,18 @@ export function useDrag<T, Target extends Hit, Gesture = never>(
     let x = clientX
     let y = clientY
 
+    // Only a changed drop target affects the board. Keep pointer coordinates
+    // local to the gesture and position the ghost again if it remounts.
+    let ghost: HTMLDivElement | null = null
+    function positionGhost() {
+      if (!ghost) return
+      ghost.style.left = x + 'px'
+      ghost.style.top = y + 'px'
+    }
+    function ghostRef(element: HTMLDivElement | null) {
+      ghost = element
+      positionGhost()
+    }
     let last: Drag<T, Target, Gesture> | undefined
     let edge: ReturnType<typeof scrollEdge>
     let entered = 0
@@ -67,9 +86,9 @@ export function useDrag<T, Target extends Hit, Gesture = never>(
       edge = next
       if (edge && performance.now() - entered > 220) edge.el.scrollBy(edge.dx, edge.dy)
       const target = moved || gesture ? targetAt(x, y) : undefined
-      if (last?.x !== x || last.y !== y || last.target?.zone !== target?.zone ||
+      if (!last || last.target?.zone !== target?.zone ||
         last.target?.before !== target?.before || last.target?.minute !== target?.minute) {
-        last = { task, x, y, target, gesture }
+        last = { task, target, gesture, ghostRef }
         setDrag(last)
       }
       frame = requestAnimationFrame(follow)
@@ -89,6 +108,7 @@ export function useDrag<T, Target extends Hit, Gesture = never>(
       if (e.pointerId !== pointerId) return
       x = e.clientX
       y = e.clientY
+      positionGhost()
       if (moved || Math.hypot(x - clientX, y - clientY) < (waitForHold ? touchSlop : 5)) return
       moved = true
       if (!active && waitForHold) {
@@ -120,7 +140,7 @@ export function useDrag<T, Target extends Hit, Gesture = never>(
       if (pointerId !== e.pointerId) return
       const target = active && moved && targetAt(e.clientX, e.clientY)
       cleanup()
-      if (target) onMove(task, target, gesture)
+      if (target) dropHandler.current(task, target, gesture)
     }
     cancel.current = cleanup
     if (waitForHold) {

@@ -7,7 +7,7 @@ import type { Planner, Task, WeeklyRule } from '../src/domain/model'
 import { board, monday, rule, task } from './fixtures'
 
 const view = (data: Planner, patch: Partial<Parameters<typeof boardData>[1]> = {}) => boardData(data, {
-  cursor: monday, view: 'week', filter: 'all', hideDone: false, finishing: [], pendingFirst: true, ...patch,
+  cursor: monday, view: 'week', filter: 'all', hideDone: false, finishing: new Set(), pendingFirst: true, ...patch,
 })
 const ids = (tasks: Task[]) => tasks.map(t => t.id)
 
@@ -42,7 +42,7 @@ test('主看板保留历史与取消卡，筛选、隐藏和完成动画不影�
   const latest = task('latest', { date: '2026-12-29', previousId: 'old' })
   const data = board(done, task('other', { category: 'study' }), task('old'), latest,
     task('cancel', { cancellation: { at: 1, reason: '' } }), task('pool', { date: '', category: 'study' }))
-  const current = view(data, { filter: 'work', hideDone: true, finishing: [done] })
+  const current = view(data, { filter: 'work', hideDone: true, finishing: new Set([done.id]) })
   deepEqual(ids(current.dayTasks(monday)), ['done', 'old', 'cancel'])
   deepEqual(ids(current.detailTasks(monday)), ['other', 'old', 'cancel', 'done'])
   deepEqual(ids(current.active), ['done', 'other', 'latest', 'pool'])
@@ -115,4 +115,26 @@ test('时间轴框选只打开草稿，移动、拉伸、退回待定分别保�
   equal(taskDrop(current, a, { ...target, minute: 540 }, monday), undefined)
   equal(taskDrop(current, b, { ...target, date: '2026-12-27' }, monday)?.kind, 'blocked')
   equal(a.plannedStart, '09:00')
+})
+
+test('拖动期间切换快照只改最新任务的时段，外部改期或删除则放弃落点', () => {
+  const source = task('a', { goalId: 'removed' })
+  const latest = task('a', { title: '外部修改' })
+  const target = { zone: 'timeline', date: monday, minute: 540 }
+  const next = taskDrop(view(board(latest)), source, target, monday)
+  ok(next?.kind === 'time')
+  equal(next.next.tasks[0].goalId, undefined)
+  equal(next.next.tasks[0].title, latest.title)
+  equal(next.next.tasks[0].plannedStart, '09:00')
+  equal(taskDrop(view(board()), source, target, monday), undefined)
+  equal(taskDrop(view(board({ ...latest, date: '2026-12-29' })), source, target, monday), undefined)
+})
+
+test('完成退场按 ID 维持原位，结束后恢复待办优先，详情始终按实际状态排序', () => {
+  const data = board(task('a', { done: true }), task('b'), task('c', { done: true }))
+  const current = view(data, { finishing: new Set(['a']) })
+  deepEqual(ids(current.dayTasks(monday)), ['a', 'b', 'c'])
+  deepEqual(ids(current.detailTasks(monday)), ['b', 'a', 'c'])
+  deepEqual(ids(view(data).dayTasks(monday)), ['b', 'a', 'c'])
+  deepEqual(ids(data.tasks), ['a', 'b', 'c'])
 })

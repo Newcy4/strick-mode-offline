@@ -7,6 +7,8 @@ import { stringList } from '../lib/json'
 import type { stackPool } from '../domain/repeats'
 import type { Category } from '../domain/model'
 
+const noFolds: string[] = []
+
 type Stack = ReturnType<typeof stackPool>[number]
 type PoolProps = {
   pool: Stack[]
@@ -30,7 +32,7 @@ function PoolGroup({ category, stacks, renderCard }: Pick<PoolProps, 'renderCard
 }
 
 export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
-  const { value, choose, unsaved } = useJsonPreference('strick-mode.pool-folded', [], stringList)
+  const { value, choose, unsaved } = useJsonPreference('strick-mode.pool-folded', noFolds, stringList)
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
   const [draft, setDraft] = useState<Category[]>([])
   const saved = new Set(value)

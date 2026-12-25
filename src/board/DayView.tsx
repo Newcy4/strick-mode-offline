@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import type { CategoryOption } from '../domain/categories'
 import { DeferButton, type DeferTarget } from '../tasks/Deferral'
@@ -59,10 +59,13 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
   const [now, setNow] = useState(nowMinute)
   const [hover, setHover] = useState<number>()
   const current = date === today
-  const waiting = tasks.filter(t => !timelineTime(t) || t.cancellation || nextById.has(t.id))
-  const events = layout(tasks.filter(t => !t.cancellation && !nextById.has(t.id)))
-  const planned = events.reduce((sum, e) => sum + (e.isActual ? 0 : e.minutes), 0)
-  const actual = events.reduce((sum, e) => sum + (e.isActual ? e.minutes : 0), 0)
+  const { waiting, events, planned, actual } = useMemo(() => {
+    const waiting = tasks.filter(t => !timelineTime(t) || t.cancellation || nextById.has(t.id))
+    const events = layout(tasks.filter(t => !t.cancellation && !nextById.has(t.id)))
+    const planned = events.reduce((sum, e) => sum + (e.isActual ? 0 : e.minutes), 0)
+    const actual = events.reduce((sum, e) => sum + (e.isActual ? e.minutes : 0), 0)
+    return { waiting, events, planned, actual }
+  }, [tasks, nextById])
   const preview = drag && !blocked && drag.target?.minute !== undefined
     ? planAt(drag.task, drag.target.minute, drag.gesture) : undefined
   const from = preview && minutesOf(preview.plannedStart)

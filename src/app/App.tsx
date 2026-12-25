@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'lucide-react'
 import { DayCell, DayDetail } from '../board/DayCell'
 import { TaskCard, type CardMode } from '../board/TaskCard'
@@ -42,7 +42,7 @@ import { dateKey, dayNumber, monthNumber, weekdays } from '../domain/date'
 export function App() {
   const appearance = useTheme()
   const order = useTaskOrder()
-  const captureMotion = useTaskMotion()
+  const { finishing, animateCompletion, resetMotion } = useTaskMotion()
   const [manager, setManager] = useState<{ goalId?: string }>()
   const [draft, setDraft] = useState<RepeatDraft>()
   const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
@@ -51,7 +51,6 @@ export function App() {
   const [view, setView] = useState<View>('week')
   const [filter, setCategory] = useState<Category | 'all'>('all')
   const [hideDone, setHideDone] = useState(false)
-  const [finishing, setFinishing] = useState<Task[]>([])
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [settings, setSettings] = useState(false)
@@ -64,6 +63,7 @@ export function App() {
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
   const board = useRef<HTMLDivElement>(null)
   const onExternal = useCallback((snapshot: Planner) => {
+    resetMotion()
     setDeferring(undefined)
     setNotice(undefined)
     // Keep a draft only when its arrangement still exists at the same step.
@@ -73,10 +73,12 @@ export function App() {
       return latest?.previousId === current.previousId && latest?.date === current.date &&
         latest?.cancellation?.at === current.cancellation?.at ? current : undefined
     })
-  }, [])
+  }, [resetMotion])
   const planner = usePlanner(onExternal)
   const { stored, storageError, canUndo, prune } = planner
-  const viewData = boardData(stored, { cursor, view, filter, hideDone, finishing, pendingFirst: order.pendingFirst })
+  const { pendingFirst } = order
+  const viewData = useMemo(() => boardData(stored, { cursor, view, filter, hideDone, finishing, pendingFirst }),
+    [stored, cursor, view, filter, hideDone, finishing, pendingFirst])
   const {
     projected, categories, category, categoryFor, week, dates, weekly, daily, byId, nextById, active,
     pool, scheduleTasks, dayTasks, detailTasks, stops, isInPeriod, hasExamples,
@@ -125,7 +127,7 @@ export function App() {
     if (!planner.restore(next)) return false
     setCategory('all')
     setHideDone(false)
-    setFinishing([])
+    resetMotion()
     setSettings(false)
     setDrawer(false)
     notify('已导入备份，当前看板数据已替换', false)
@@ -133,6 +135,7 @@ export function App() {
   }
   function undo() {
     if (!canUndo) return
+    resetMotion()
     planner.undo()
     notify('已撤销', false)
   }
@@ -258,7 +261,12 @@ export function App() {
   function changeCompletion(task: Task, done: boolean, actual?: ActualTime) {
     const next = setCompletion(projected, task.id, done, actual)
     if (next === projected) return
-    if (task.done !== done) animateCompletion(task)
+    if (task.done !== done) {
+      const leavesPreview = view === 'month' && pendingFirst && dayTasks(task.date).filter(t => !t.done).length > 3
+      animateCompletion(task, {
+        detail: !!detail, reorder: pendingFirst && (!!detail || !hideDone), leaving: hideDone || leavesPreview,
+      })
+    }
     let message = '已完成「' + task.title + '」'
     if (!done) message = task.actual ? '已取消完成并清除实际时间' : '已标记为未完成'
     else if (task.done) message = '已保存实际时间'
@@ -270,16 +278,6 @@ export function App() {
   function recordTime(target: TimeTarget) {
     if (target.task.actual) setEditing(target.task)
     else setRecording(target)
-  }
-  function animateCompletion(task: Task) {
-    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const leavesPreview = view === 'month' && order.pendingFirst && dayTasks(task.date).filter(t => !t.done).length > 3
-    if (animate && order.pendingFirst && (detail || !hideDone)) captureMotion(task, !!detail)
-    // Persist immediately, but keep each disappearing card mounted for its check.
-    if (animate && !task.done && (hideDone || leavesPreview)) {
-      setFinishing(items => [...items, task])
-      setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
-    }
   }
   const { drag, start } = useTaskDrag((task, target, gesture) => {
     const result = taskDrop(viewData, task, target, today, gesture)
@@ -314,7 +312,7 @@ export function App() {
   const target = blocked ? undefined : drag?.target
   const showGhost = target?.minute === undefined && (!drag?.gesture || drag.gesture.kind === 'move')
   const ghost = drag && showGhost && <div className={'ghost ' + categoryFor(drag.task.category).tone} data-priority={drag.task.priority}
-    style={{ left: drag.x, top: drag.y }}>
+    ref={drag.ghostRef}>
     {drag.task.title}
     {blocked && <small>不能移到今天之前</small>}
   </div>
@@ -329,7 +327,7 @@ export function App() {
       {line(mode + task.date, task.id)}
       <TaskCard task={task} mode={mode} copies={copies} category={categoryFor(task.category)}
         next={nextById.get(task.id)} goal={goals.find(g => g.id === task.goalId)}
-        pendingFirst={order.pendingFirst} finishing={mode === 'month' && finishing.some(item => item.id === task.id)}
+        pendingFirst={pendingFirst} finishing={mode === 'month' && finishing.has(task.id)}
         dragging={drag?.task.id === task.id} edit={setEditing} defer={setDeferring}
         openGoal={id => setGoalPanel({ id })} record={recordTime}
         {...{ week, today, stops, start, toggle }} />

@@ -44,7 +44,7 @@ function CategorySort({ categories, reorder }: {
         </div>
       ))}
     </div>
-    {drag && <div className={"ghost " + drag.task.tone} style={{ left: drag.x, top: drag.y }}>{drag.task.label}</div>}
+    {drag && <div className={"ghost " + drag.task.tone} ref={drag.ghostRef}>{drag.task.label}</div>}
   </>;
 }
 

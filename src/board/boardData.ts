@@ -9,17 +9,19 @@ type BoardOptions = {
   view: View
   filter: Category | 'all'
   hideDone: boolean
-  finishing: Task[]
+  finishing: ReadonlySet<string>
   pendingFirst: boolean
 }
 
-// Manual order remains the tie-breaker within each group. Detail and reorder
-// comparisons use all cards, even while completed cards leave the main board.
-export function orderedDay(tasks: Task[], date: string, pendingFirst: boolean, finishing: Task[] = []) {
-  const items = tasks.filter(t => t.date === date)
-  if (!date || !pendingFirst) return items
-  const rank = (t: Task) => Number(t.done && !finishing.some(item => item.id === t.id))
+// Sort a fresh list, preserving manual order within each group.
+function sortDay(items: Task[], finishing?: ReadonlySet<string>) {
+  const rank = (t: Task) => Number(t.done && !finishing?.has(t.id))
   return items.sort((a, b) => rank(a) - rank(b))
+}
+
+export function orderedDay(tasks: Task[], date: string, pendingFirst: boolean, finishing?: ReadonlySet<string>) {
+  const items = tasks.filter(t => t.date === date)
+  return date && pendingFirst ? sortDay(items, finishing) : items
 }
 
 export function boardData(stored: Planner, options: BoardOptions) {
@@ -48,9 +50,21 @@ export function boardData(stored: Planner, options: BoardOptions) {
   const source = daily && cursor === week[0] ? project(projected, [addDays(cursor, -7)]) : projected
   const scheduleTasks = source === projected ? active : activeTasks(source.tasks)
 
-  const visible = tasks.filter(t => (category === 'all' || t.category === category) &&
-    (!hideDone || !t.done || finishing.some(item => item.id === t.id)))
-  const dayTasks = (date: string) => orderedDay(visible, date, pendingFirst && !hideDone, finishing)
+  // Bucket visible cards once, not once per day cell on every pointer move.
+  // Detail and insertion order still include cards hidden on the main board.
+  const visible = new Map<string, Task[]>()
+  for (const task of tasks) {
+    if (category !== 'all' && task.category !== category) continue
+    if (hideDone && task.done && !finishing.has(task.id)) continue
+    const group = visible.get(task.date)
+    if (group) group.push(task)
+    else visible.set(task.date, [task])
+  }
+  if (pendingFirst && !hideDone) {
+    for (const [date, items] of visible) if (date) sortDay(items, finishing)
+  }
+  const empty: Task[] = []
+  const dayTasks = (date: string) => visible.get(date) ?? empty
   const detailTasks = (date: string) => orderedDay(tasks, date, pendingFirst)
   const firstAt = (date: string) => date
     ? orderedDay(tasks, date, pendingFirst && !hideDone, finishing)[0]?.id
