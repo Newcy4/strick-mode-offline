@@ -1,15 +1,15 @@
-import { BoardSwitch } from '../components/BoardSwitch'
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowUpRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, ChartColumn, ChevronLeft, ChevronRight,
-  Coffee, Columns3, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, LockKeyhole, Menu,
-  PanelLeftClose, PanelLeftOpen, Plus, Repeat2, Settings2, Tag, Target, Trash2, Undo2, X,
+  ArrowUpRight, BookOpen, BriefcaseBusiness, ChartColumn,
+  Coffee, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, LockKeyhole,
+  Plus, Repeat2, Tag, Target, Undo2,
 } from 'lucide-react'
 import { GoalSymbol } from '../GoalIcon'
 import { NotePreview } from '../NotePreview'
 import { activeTasks, latestTasks, canSchedule, isOverdue, type PlanChange, move, priorCards, successors, type View } from '../planner'
 import { categoryOptions, findCategory } from '../categories'
-import { BackupImport } from '../BackupImport'
+import { useBoardShortcuts } from './useBoardShortcuts'
+import { SettingsDialog } from './SettingsDialog'
 import { Editor } from '../Editor'
 import { PoolList } from '../PoolList'
 import { prioritySurface } from '../Priority'
@@ -23,16 +23,18 @@ import { RepeatManager, type RepeatDraft } from '../RepeatTasks'
 import { isOpenRule, occurrence, project, revise, scopedPool, stackPool } from '../repeats'
 import { RecycleBin } from '../RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from '../trash'
+import { Sidebar } from '../board/Sidebar'
+import { Toolbar } from '../board/Toolbar'
 import { DayView } from '../DayView'
 import type { ScheduleResult } from '../autoSchedule'
 import { planAt } from '../timeline'
 import { useDrag } from '../drag'
-import { ThemePicker, useTheme } from '../Theme'
+import { useTheme } from '../Theme'
 import { useTaskOrder } from '../preferences'
 import { useTaskMotion } from '../useTaskMotion'
 import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from '../TaskTime'
 import { priorityNames, type ActualTime, type Category, type Planner, type Task, type WeeklyRule } from '../domain/model'
-import { addDays, dateKey, dayNumber, monthNumber, monthOf, monthStart, monthTitle, weekOf, weekday, weekdays } from '../domain/date'
+import { addDays, dateKey, dayNumber, monthNumber, monthOf, weekOf, weekday, weekdays } from '../domain/date'
 
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 export function App() {
@@ -390,21 +392,10 @@ export function App() {
     if (date && category !== 'all' && task.category !== category) setCategory('all')
     if (date && task.done) setHideDone(false)
   })
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.target instanceof Element && e.target.closest('dialog')) return
-      if (editing || recording || deferring || goalPanel || manager || settings || binOpen || statistics || detail || drag || e.isComposing) return
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        e.preventDefault()
-        undo()
-      } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (e.key === 'Escape') setDrawer(false)
-        if (e.key.toLowerCase() === 'n') { e.preventDefault(); add(drawer ? '' : cursor) }
-        if (e.key.toLowerCase() === 't') navigate(today)
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
+
+  useBoardShortcuts({
+    disabled: !!(editing || recording || deferring || goalPanel || manager || settings || binOpen || statistics || detail || drag),
+    undo, closeDrawer: () => setDrawer(false), add: () => add(drawer ? '' : cursor), today: () => navigate(today),
   })
 
   const blocked = drag?.target && !canSchedule(drag.task, drag.target.date, today)
@@ -497,20 +488,14 @@ export function App() {
     </section>
   }
 
-  const shift = (step: number) => navigate(view === 'month' ? monthStart(cursor, step) : addDays(cursor, step * (daily ? 1 : 7)))
   return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
-    <aside>
-      <div className="brand">
-        <svg className="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
-          <rect width="36" height="36" rx="11" fill="var(--primary)" />
-          <path fill="var(--on-primary)" d="M8 16 14 7h15l-6 9Z" />
-          <path fill="var(--mark-detail)" d="M7 29l6-9h15l-6 9Z" />
-        </svg>
-        Strick Mode
-        <button className="icon desktop" aria-label="收起侧边栏" onClick={() => setCollapsed(true)}><PanelLeftClose /></button>
-        <button className="icon mobile" aria-label="关闭" onClick={() => setDrawer(false)}><X /></button>
-      </div>
+    <Sidebar collapse={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
+      trashCount={stored.trash?.length ?? 0} openSettings={() => setSettings(true)}
+      openBin={() => {
+        setData(current => pruneTrash(current))
+        setBinOpen(true)
+      }}>
       <MiniCalendar {...{ today, cursor, view, navigate, zone: target?.zone }} />
       <section className="pool-section" {...zone('pool', '')}>
         <header><Inbox /><h2>任务池</h2><span className="count">{pool.length}</span>
@@ -520,36 +505,12 @@ export function App() {
         <PoolList pool={pool} categories={categories} line={before => line('pool', before)}
           renderCard={({ task, copies }) => card(task, 'pool', copies.length)} />
       </section>
-      <button className="bin-entry" aria-label="回收站" aria-haspopup="dialog" onClick={() => {
-        setData(current => pruneTrash(current))
-        setBinOpen(true)
-      }}>
-        <Trash2 />回收站
-        {!!stored.trash?.length && <span className="count">{stored.trash.length}</span>}
-      </button>
-      <button className="settings" onClick={() => setSettings(true)}><Settings2 />看板设置</button>
-    </aside>
+    </Sidebar>
 
     <main>
-      <header className="toolbar">
-        <button className="icon mobile" {...zone('pool-shortcut', '')} aria-label="打开任务池" onClick={() => setDrawer(true)}>{drag ? <Inbox /> : <Menu />}</button>
-        {collapsed && <button className="icon desktop" aria-label="展开侧边栏" onClick={() => setCollapsed(false)}><PanelLeftOpen /></button>}
-        <h1>{daily ? <>
-          <span className="day-year">{cursor.slice(0, 4)}年</span>{monthNumber(cursor)}月{dayNumber(cursor)}日
-          <small>周{weekdays[weekday(cursor)]}</small>
-        </> : monthTitle(cursor)}</h1>
-        <div className="arrows">
-          <button className="icon" aria-label={daily ? '前一天' : weekly ? '上一周' : '上个月'} onClick={() => shift(-1)}><ChevronLeft /></button>
-          <button className="icon" aria-label={daily ? '后一天' : weekly ? '下一周' : '下个月'} onClick={() => shift(1)}><ChevronRight /></button>
-        </div>
-        <button className="today-button" title="回到今天 (T)" onClick={() => navigate(today)}>今天</button>
-        <div className="view-switch">
-          <button aria-label="日视图" aria-pressed={daily} onClick={() => setView('day')}><CalendarRange /><span>日<span>视图</span></span></button>
-          <button aria-label="周视图" aria-pressed={weekly} onClick={() => setView('week')}><Columns3 /><span>周<span>视图</span></span></button>
-          <button aria-label="月视图" aria-pressed={view === 'month'} onClick={() => setView('month')}><CalendarDays /><span>月<span>视图</span></span></button>
-        </div>
-        <button className="primary" title="新建任务 (N)" onClick={() => add(cursor)}><Plus /><span>新建任务</span></button>
-      </header>
+      <Toolbar {...{ view, setView, cursor, today, navigate, collapsed }}
+        openDrawer={() => setDrawer(true)} expand={() => setCollapsed(false)}
+        dragging={!!drag} overShortcut={target?.zone === 'pool-shortcut'} add={() => add(cursor)} />
       {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
       {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
         draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
@@ -606,32 +567,12 @@ export function App() {
       changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
     {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
       close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
-    {settings && <Dialog title="看板设置" close={() => setSettings(false)}>
-      <div className="settings-body">
-        <ThemePicker {...appearance} />
-        <BoardSwitch checked={order.pendingFirst} label="优先显示未完成" toggle={order.toggle}>
-          <span><strong>优先显示未完成</strong><small>每天的已完成任务自动排到下方，关闭后恢复手动顺序。</small></span>
-          <i aria-hidden="true" />
-        </BoardSwitch>
-        {order.unsaved && <p role="alert">浏览器未能保存排序偏好，本次页面仍可使用。</p>}
-        <div className="options">
-          <h3>本地数据</h3>
-          <p>数据保存在当前浏览器。导出的备份包含回收站中的任务，导入前建议先备份。</p>
-        </div>
-        <BackupImport restore={restore} />
-        <div className="options">
-          <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
-          {(demoCount > 0 || goals.some(g => g.demo)) && <button onClick={() => { commit(withoutExamples(data), '已清除示例数据'); setSettings(false); setDrawer(false) }}>清除示例数据</button>}
-          <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
-          <p>日视图里，把任务拖到时间轴安排开始时间，拉伸底边调整用时。点空白处或拖出一段时间可新建任务。触屏先长按半秒。</p>
-          <p>打开未完成任务，点「计划有变」可提前推迟或取消，并记录原因。点灰色卡片删除取消记录即可恢复。</p>
-          <p>拖动未过期的任务只调整日期。过期后改到今天、未来或任务池，会新增推迟记录。删除最新安排可恢复上一步。</p>
-          <p>长按完成圆圈或聚焦后按 Shift + Enter，记录实际时间。已完成的任务也能点击分类旁的秒表补记。</p>
-          <p className="mobile">长按卡片分类或任务池的六点手柄约半秒，看到卡片浮起后再拖动。拖到左上角可放回任务池。直接滑动卡片可以滚动看板。</p>
-          <p>N 新建任务　 T 回到今天　 ⌘ / Ctrl + Z 撤销</p>
-        </div>
-      </div>
-    </Dialog>}
+    {settings && <SettingsDialog {...{ appearance, order, stored, today, restore }}
+      close={() => setSettings(false)} clearExamples={demoCount > 0 || goals.some(g => g.demo) ? () => {
+        commit(withoutExamples(data), '已清除示例数据')
+        setSettings(false)
+        setDrawer(false)
+      } : undefined} />}
     {notice && <div className="toast" role="status"><span>{notice.text}</span>{notice.undo && <button onClick={undo}>撤销</button>}</div>}
     {!detail && ghost}
   </div>
