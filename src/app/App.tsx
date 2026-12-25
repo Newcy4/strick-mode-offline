@@ -419,7 +419,7 @@ export function App() {
 
   return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
-    <Sidebar collapse={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
+    <Sidebar collapseSidebar={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
       trashCount={stored.trash?.length ?? 0} openSettings={() => setSettings(true)}
       openBin={() => {
         setData(current => pruneTrash(current))

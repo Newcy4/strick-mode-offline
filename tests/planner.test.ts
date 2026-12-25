@@ -17,7 +17,7 @@ const task = (id: string, patch: Partial<Task> = {}): Task => ({
   id, title: id, category: 'work', minutes: 30, notes: '', date: monday, done: false, ...patch,
 })
 const board = (...tasks: Task[]): Planner => ({ tasks, goals: [], rules: [], skipped: [] })
-const fixed: WeeklyRule = {
+const fixedRule: WeeklyRule = {
   id: 'series', start: monday, schedule: { days: [0, 3, 4] },
   template: { title: '复盘', category: 'work', notes: '', minutes: 30 },
 }
@@ -82,7 +82,7 @@ test('旧推迟记录展开为前后相连的卡片，拒绝断链、分叉和�
 
 test('停止日排除当日固定任务，周中停止保留周一发放的任务池批次', () => {
   const stopOn = week[3]
-  const rules = [{ ...fixed, stopOn }, { ...fixed, id: 'pool', schedule: { count: 3 }, stopOn }]
+  const rules = [{ ...fixedRule, stopOn }, { ...fixedRule, id: 'pool', schedule: { count: 3 }, stopOn }]
   const source = { ...board(), rules }
   const data = project(source, week)
   deepEqual(data.tasks.map(t => t.date), ['', '', '', monday])
@@ -93,17 +93,17 @@ test('停止日排除当日固定任务，周中停止保留周一发放的任�
 })
 
 test('停止重复时已完成和手动调整项保留为独立任务，未改动的实例移除', () => {
-  const data = project({ ...board(), rules: [fixed] }, week)
+  const data = project({ ...board(), rules: [fixedRule] }, week)
   data.tasks[0].done = true
   data.tasks[1].repeat!.adjusted = true
-  const stopped = revise(data, fixed, undefined, monday)
+  const stopped = revise(data, fixedRule, undefined, monday)
   deepEqual(stopped.tasks.map(t => t.date), [monday, week[3]])
   ok(stopped.tasks.every(t => !t.repeat))
   equal(data.tasks.length, 3)
 })
 
 test('单次删除记录跳过，恢复回到原位，七天到期含边界', () => {
-  const data = project({ ...board(), rules: [fixed] }, week)
+  const data = project({ ...board(), rules: [fixedRule] }, week)
   const id = data.tasks[1].id
   const deleted = recycle(data, id, 100)
   const item = deleted.trash![0]
@@ -156,22 +156,22 @@ test('目标按周月分别计数，手动值独立，清理示例保留已编�
 })
 
 test('备份往返保留分类顺序和规则，拒绝未知引用、重复 ID 和重叠规则', () => {
-  const data: Planner = { ...board(task('a')), rules: [fixed], categoryOrder: ['study', 'life'] }
+  const data: Planner = { ...board(task('a')), rules: [fixedRule], categoryOrder: ['study', 'life'] }
   const parse = (patch: Partial<Planner>) => parseBackup(JSON.stringify({ ...data, ...patch }))
   deepEqual(parse({}), data)
   deepEqual(categoryOptions(data).map(c => c.id), ['study', 'life', 'work', 'health', 'fun'])
   throws(() => parse({ tasks: [task('a', { category: 'custom-missing' })] }), /分类/)
   throws(() => parse({ tasks: [task('a', { goalId: 'missing' })] }), /目标/)
   throws(() => parse({ tasks: [task('a'), task('a')] }), /重复/)
-  throws(() => parse({ rules: [fixed, fixed] }), /重叠/)
+  throws(() => parse({ rules: [fixedRule, fixedRule] }), /重叠/)
 })
 
 test('备份接受表单上限，超过任意一项就拒绝', () => {
   const max = task('max', { title: '题'.repeat(120), notes: '注'.repeat(2000), minutes: 1440 })
-  const data = { ...board(max), rules: [{ ...fixed, schedule: { count: 99 } }] }
+  const data = { ...board(max), rules: [{ ...fixedRule, schedule: { count: 99 } }] }
   deepEqual(parseBackup(JSON.stringify(data)), data)
   for (const patch of [{ title: max.title + '题' }, { notes: max.notes + '注' }, { minutes: 1441 }]) {
     throws(() => parseBackup(JSON.stringify(board({ ...max, ...patch }))), /标题、备注或预计用时/)
   }
-  throws(() => parseBackup(JSON.stringify({ ...data, rules: [{ ...fixed, schedule: { count: 100 } }] })), /每周次数/)
+  throws(() => parseBackup(JSON.stringify({ ...data, rules: [{ ...fixedRule, schedule: { count: 100 } }] })), /每周次数/)
 })
