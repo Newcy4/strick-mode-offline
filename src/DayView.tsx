@@ -3,7 +3,6 @@ import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Maximize, Minimi
 import type { CategoryOption } from './categories'
 import { DeferButton, type DeferTarget } from './Deferral'
 import type { useDrag } from './drag'
-import { isOverdue } from './planner'
 import { prioritySurface } from './Priority'
 import { ScheduleButton, type ScheduleProps } from './ScheduleButton'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
@@ -132,8 +131,8 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
   function actions(task: Task) {
     return <>
       {task.previousId && <History className="day-history" aria-label="已推迟" />}
-      {isOverdue(task, today) && <DeferButton task={task} open={defer} />}
-      {task.done && !task.actual && <TimeButton task={task} record={record} />}
+      <DeferButton task={task} today={today} open={defer} />
+      <TimeButton task={task} record={record} />
       {task.priority && <span className="priority-dot" title={priorityNames[task.priority]} aria-hidden="true" />}
       <TaskTick task={task} toggle={toggle} record={record} />
     </>

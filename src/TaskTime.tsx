@@ -53,6 +53,7 @@ export function TaskTick({ task, toggle, record }: TimeProps & { toggle: (task: 
 }
 
 export function TimeButton({ task, record }: TimeProps) {
+  if (!task.done || task.actual) return null
   return <button className="time-button" title="补记实际时间"
     aria-label={'补记实际时间 ' + task.title} aria-haspopup="dialog" onPointerDown={e => e.stopPropagation()}
     onClick={e => { e.stopPropagation(); record({ task, anchor: e.currentTarget }) }}><Timer /></button>

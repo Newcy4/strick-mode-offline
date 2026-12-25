@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowUpRight, BookOpen, BriefcaseBusiness, ChartColumn,
-  Coffee, Dumbbell, Eye, EyeOff, Gamepad2, GripVertical, Inbox, LockKeyhole,
-  Plus, Repeat2, Tag, Target, Undo2,
-} from 'lucide-react'
-import { GoalSymbol } from '../GoalIcon'
-import { NotePreview } from '../NotePreview'
-import { activeTasks, latestTasks, canSchedule, isOverdue, type PlanChange, move, priorCards, successors, type View } from '../planner'
+import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'lucide-react'
+import { DayCell, DayDetail } from '../board/DayCell'
+import { TaskCard, type CardMode } from '../board/TaskCard'
+import { activeTasks, latestTasks, canSchedule, type PlanChange, move, priorCards, successors, type View } from '../planner'
 import { categoryOptions, findCategory } from '../categories'
 import { useBoardShortcuts } from './useBoardShortcuts'
 import { SettingsDialog } from './SettingsDialog'
 import { Editor } from '../Editor'
 import { PoolList } from '../PoolList'
-import { prioritySurface } from '../Priority'
-import { Dialog } from '../Dialog'
-import { DeferButton, DeferPopover, DeferralBadge, LockedCard, type DeferTarget } from '../Deferral'
+import { DeferPopover, type DeferTarget } from '../Deferral'
 import { GoalPanel } from '../GoalPanel'
 import { readPlanner, storageKey, withoutExamples } from '../goals'
 import { MiniCalendar, Progress } from '../Calendar'
@@ -32,11 +26,10 @@ import { useDrag } from '../drag'
 import { useTheme } from '../Theme'
 import { useTaskOrder } from '../preferences'
 import { useTaskMotion } from '../useTaskMotion'
-import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from '../TaskTime'
-import { priorityNames, type ActualTime, type Category, type Planner, type Task, type WeeklyRule } from '../domain/model'
-import { addDays, dateKey, dayNumber, monthNumber, monthOf, weekOf, weekday, weekdays } from '../domain/date'
+import { TimePopover, type TimeTarget } from '../TaskTime'
+import type { ActualTime, Category, Planner, Task, WeeklyRule } from '../domain/model'
+import { addDays, dateKey, dayNumber, monthNumber, monthOf, weekOf, weekdays } from '../domain/date'
 
-const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 export function App() {
   const appearance = useTheme()
   const order = useTaskOrder()
@@ -412,80 +405,16 @@ export function App() {
   function line(name: string, before?: string) {
     return target?.zone === name && target.before === before ? <div className="insert" /> : null
   }
-  function card(t: Task, mode: 'pool' | 'day' | 'month' | 'detail', copies = 1) {
-    const { tone, label } = categoryFor(t.category)
-    const next = nextById.get(t.id)
-    if (t.cancellation) return <div className="slot" key={t.id}>
-      {line(mode + t.date, t.id)}
-      <button className={'card cancelled-card ' + mode} data-task={t.id} aria-label={t.title + '，已取消，查看取消记录'}
-        title={t.cancellation.reason || '查看取消记录'} onClick={() => setEditing(t)}>
-        <LockKeyhole /><span className="card-title">{t.title}</span>
-        {mode !== 'month' && <small>已取消 · {label}</small>}
-      </button>
+  function card(task: Task, mode: CardMode, copies = 1) {
+    return <div className="slot" key={task.id}>
+      {line(mode + task.date, task.id)}
+      <TaskCard task={task} mode={mode} copies={copies} category={categoryFor(task.category)}
+        next={nextById.get(task.id)} goal={goals.find(g => g.id === task.goalId)}
+        pendingFirst={order.pendingFirst} finishing={mode === 'month' && finishing.some(item => item.id === task.id)}
+        dragging={drag?.task.id === task.id} edit={setEditing} defer={setDeferring}
+        openGoal={id => setGoalPanel({ id })} record={recordTime}
+        {...{ week, today, stops, start, toggle }} />
     </div>
-    if (next && mode !== 'pool') return <div className="slot" key={t.id}>
-      {line(mode + t.date, t.id)}
-      <LockedCard task={t} next={next} mode={mode} tone={tone} />
-    </div>
-    const Icon = icons[t.category] ?? Tag
-    const priority = t.priority && priorityNames[t.priority]
-    const goal = goals.find(g => g.id === t.goalId)
-    const compact = mode === 'month'
-    const inPool = mode === 'pool'
-    const hasNote = !compact && !inPool && !!t.notes?.trim()
-    const deferButton = isOverdue(t, today) && <DeferButton task={t} open={setDeferring} />
-    return <div className="slot" key={t.id}>
-      {line(mode + t.date, t.id)}
-      <article data-task={t.id} {...prioritySurface(t.priority)} data-group={order.pendingFirst ? Number(t.done) : undefined}
-        data-leaving={compact && order.pendingFirst && finishing.some(item => item.id === t.id) || undefined}
-        className={['card', mode, tone, t.done && 'done', drag?.task.id === t.id && 'source'].filter(Boolean).join(' ')}
-        title={[t.title, priority, timeDescription(t), goal && '目标 · ' + goal.title, t.notes].filter(Boolean).join('\n')}
-        onPointerDown={e => start(e, t)} onClick={() => setEditing(t)}>
-        {inPool && <GripVertical className="grip" />}
-        <button className="card-title" aria-description={priority} onClick={e => { e.stopPropagation(); setEditing(t) }}>{t.title}</button>
-        {!compact && <div className="tag"><Icon /><span>{label}</span>
-          {deferButton}
-          {t.done && !t.actual && <TimeButton task={t} record={recordTime} />}
-        </div>}
-        {compact && deferButton}
-        {!compact && <div className="card-meta">
-          <TaskDuration task={t} />
-          {(goal || (!inPool && t.repeat) || hasNote) && <div className="card-marks">
-            {goal && <button title={'查看目标 · ' + goal.title} onPointerDown={e => e.stopPropagation()}
-              onClick={e => { e.stopPropagation(); setGoalPanel({ id: goal.id }) }}><GoalSymbol icon={goal.icon} /></button>}
-            {!inPool && t.repeat && <Repeat2 aria-label="重复任务" />}
-            {hasNote && <NotePreview notes={t.notes} />}
-          </div>}
-        </div>}
-        {inPool && t.repeat && !t.previousId && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
-        {t.previousId && <DeferralBadge stops={stops(t)} />}
-        {priority && <span className="priority-dot" title={priority} aria-hidden="true" />}
-        {!inPool && <TaskTick task={t} toggle={toggle} record={recordTime} />}
-      </article>
-    </div>
-  }
-
-  function day(date: string, index: number) {
-    const list = forDay(visible, date)
-    const name = (weekly ? 'day' : 'month') + date
-    const outside = !weekly && !isInPeriod(date)
-    const shown = weekly ? list : list.slice(0, 3)
-    return <section key={date} {...zone(name, date)} className={'day-cell' + (today === date ? ' today' : '') + (outside ? ' outside' : '')}
-      onClick={e => { if (!weekly && e.target === e.currentTarget) add(date) }}>
-      <header>
-        <button className="day-date" onClick={() => setDetail(date)} title="查看当天安排">
-          {weekly && <span>周{weekdays[weekday(date)]}</span>}
-          <b>{weekly && monthNumber(date) !== monthNumber(cursor) ? monthNumber(date) + '/' : ''}{dayNumber(date)}</b>
-        </button>
-        <button className="icon plus" aria-label={date + ' 新建任务'} onClick={() => add(date)}><Plus /></button>
-      </header>
-      {shown.map(t => card(t, weekly ? 'day' : 'month'))}
-      {line(name)}
-      {weekly && <button className="add-here" onClick={() => add(date)}><Plus />添加任务</button>}
-      {index < todayColumn && <div className="past-day-shade" aria-hidden="true"
-        style={{ animationDelay: 90 + index * 220 + 'ms' }} />}
-      {!weekly && list.length > shown.length && <button className="more" onClick={() => setDetail(date)}>+{list.length - shown.length} 项</button>}
-    </section>
   }
 
   return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
@@ -535,22 +464,15 @@ export function App() {
         <div className="board-scroll" data-scroll ref={board}>
           <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
             {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
-            {dates.map(day)}
+            {dates.map((date, index) => <DayCell key={date} date={date} outside={!weekly && !isInPeriod(date)} tasks={forDay(visible, date)}
+              shadeIndex={index < todayColumn ? index : undefined} {...{ cursor, today, weekly, add, zone, line, card }} open={setDetail} />)}
           </div>
         </div>}
     </main>
     {statistics && <Statistics data={stored} cursor={cursor} today={today} view={view} close={() => setStatistics(false)}
       openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
-    {detail && <Dialog title={monthNumber(detail) + '月' + dayNumber(detail) + '日 周' + weekdays[weekday(detail)]} close={() => setDetail('')}>
-      <div className="detail-list" {...zone('detail' + detail, detail)} data-scroll>
-        {forDay(tasks, detail, true).map(t => card(t, 'detail'))}
-        {line('detail' + detail)}
-        <button className="add-here" onClick={() => add(detail)}><Plus />添加任务</button>
-        {ghost}
-      </div>
-      {!daily && <button className="goto" onClick={() => { setCursor(detail); setView('day'); setDetail('') }}>在日视图打开 <ArrowUpRight /></button>}
-      {!weekly && <button className="goto" onClick={() => { setCursor(detail); setView('week'); setDetail('') }}>在周视图打开 <ArrowUpRight /></button>}
-    </Dialog>}
+    {detail && <DayDetail date={detail} tasks={forDay(tasks, detail, true)} {...{ view, add, zone, line, card, ghost }}
+      close={() => setDetail('')} open={view => { setCursor(detail); setView(view); setDetail('') }} />}
     {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
       repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
     {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)}

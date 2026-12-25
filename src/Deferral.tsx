@@ -14,7 +14,8 @@ const stopLabel = (date: string) => date ? date.slice(2).replaceAll('-', '/') : 
 
 export type DeferTarget = { task: Task; anchor: HTMLButtonElement }
 
-export function DeferButton({ task, open }: { task: Task; open: (target: DeferTarget) => void }) {
+export function DeferButton({ task, today, open }: { task: Task; today: string; open: (target: DeferTarget) => void }) {
+  if (!isOverdue(task, today)) return null
   return <button className="defer-button" aria-haspopup="dialog" aria-label={'推迟 ' + task.title} title="推迟任务"
     onPointerDown={e => e.stopPropagation()}
     onClick={e => { e.stopPropagation(); open({ task, anchor: e.currentTarget }) }}>
