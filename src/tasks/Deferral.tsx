@@ -55,9 +55,9 @@ export function DeferPopover({ target, today, close, save, draftDate }: {
         <small>{task.date ? '原定 ' + shortDate(task.date) : '任务池'}</small>
         <button type="button" className="icon" aria-label="关闭" onClick={close}><X /></button>
       </header>
-      {allowCancel && <div className="plan-actions" role="group" aria-label="变更方式">
-        <label><input type="checkbox" checked={!cancel} onChange={() => setCancel(false)} />推迟</label>
-        <label><input type="checkbox" checked={cancel} onChange={() => setCancel(true)} />取消</label>
+      {allowCancel && <div className="plan-actions" role="radiogroup" aria-label="变更方式">
+        <label><input type="radio" name="plan-change-kind" checked={!cancel} onChange={() => setCancel(false)} />推迟</label>
+        <label><input type="radio" name="plan-change-kind" checked={cancel} onChange={() => setCancel(true)} />取消</label>
       </div>}
       {cancel ? <p className="cancel-tip">任务将保留在原处并锁定。删除取消记录即可恢复。</p> : <>
         <div className="defer-presets">

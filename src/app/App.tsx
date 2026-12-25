@@ -431,7 +431,7 @@ export function App() {
       }}
       newGoal={goal => commit(addGoal(projected, goal), '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
-    {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
+    {binOpen && <RecycleBin items={stored.trash ?? []} categoryFor={categoryFor} today={today}
       close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
     {settings && <SettingsDialog {...{ appearance, order, stored, today, restore }}
       close={() => setSettings(false)} clearExamples={hasExamples ? () => {

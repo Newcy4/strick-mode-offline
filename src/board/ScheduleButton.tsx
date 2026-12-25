@@ -1,5 +1,5 @@
 import { BoardSwitch } from '../components/BoardSwitch'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, ChevronDown, ChevronRight, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
   compareWindows, dayKind, defaultRules, scheduleDay, scheduleRules, validRules, windowError,
@@ -78,53 +78,62 @@ function OrderEditor<T extends string>({ title, items, change }: {
   </>
 }
 
+type WindowRow = { id: number; slot: TimeWindow }
+
 function Windows({ slots, categories, change }: {
   slots: TimeWindow[]
   categories: CategoryOption[]
   change: (slots: TimeWindow[]) => void
 }) {
   const [expanded, setExpanded] = useState<number>()
-  function save(next: TimeWindow[], openIndex = expanded) {
-    // Keep the category picker attached to its time window when the row moves.
-    const open = openIndex === undefined ? undefined : next[openIndex]
-    next.sort(compareWindows)
-    setExpanded(open && next.indexOf(open))
-    change(next)
+  // Identities belong to this editor only. The preference contains plain time
+  // windows, including duplicates, and can be replaced by another tab.
+  const [saved, setSaved] = useState<WindowRow[]>(() => slots.map((slot, id) => ({ slot, id })))
+  const nextId = saved.reduce((max, row) => Math.max(max, row.id + 1), 0)
+  const rows = slots.map((slot, index) => {
+    const previous = saved[index]
+    const same = previous && previous.slot.start === slot.start && previous.slot.end === slot.end
+    return { slot, id: same ? previous.id : nextId + index }
+  })
+  function save(next: WindowRow[]) {
+    const sorted = [...next].sort((a, b) => compareWindows(a.slot, b.slot))
+    setSaved(sorted)
+    change(sorted.map(row => row.slot))
   }
-  function patch(index: number, update: Partial<TimeWindow>) {
-    save(slots.map((slot, i) => index === i ? { ...slot, ...update } : slot))
+  function patch(id: number, update: Partial<TimeWindow>) {
+    save(rows.map(row => row.id === id ? { id, slot: { ...row.slot, ...update } } : row))
   }
   return <>
-    {slots.map((slot, i) => {
+    {rows.map(({ slot, id }, i) => {
       const error = windowError(slot)
       const all = slot.categories === 'all'
       const selected = categories.filter(c => slot.categories === 'all' || slot.categories.includes(c.id))
       const ids = selected.map(c => c.id)
       const summary = all ? '全部分类' : selected.map(c => c.label).join('、') || '选择分类'
       const label = '时段 ' + (i + 1)
-      return <div key={i} className="schedule-window">
+      return <div key={id} className="schedule-window">
         <div className="schedule-range">
-          <TimePicker value={slot.start} label={label + ' 开始时间'} onChange={start => patch(i, { start })} />
+          <TimePicker value={slot.start} label={label + ' 开始时间'} onChange={start => patch(id, { start })} />
           <span>–</span>
-          <TimePicker value={slot.end} label={label + ' 结束时间'} onChange={end => patch(i, { end })} />
-          <button className="schedule-selection" aria-expanded={expanded === i} title={summary}
-            aria-label={label + ' 分类 ' + summary} onClick={() => setExpanded(expanded === i ? undefined : i)}>
+          <TimePicker value={slot.end} label={label + ' 结束时间'} onChange={end => patch(id, { end })} />
+          <button className="schedule-selection" aria-expanded={expanded === id} title={summary}
+            aria-label={label + ' 分类 ' + summary} onClick={() => setExpanded(expanded === id ? undefined : id)}>
             <span>{all || !selected.length ? summary : selected.map(c =>
               <span key={c.id} className={c.tone}><i />{c.label}</span>)}</span>
             <ChevronDown />
           </button>
           <button className="icon" aria-label={'删除' + label} onClick={() => {
-            change(slots.filter((_, index) => index !== i))
+            save(rows.filter(row => row.id !== id))
             setExpanded(undefined)
           }}><Trash2 /></button>
         </div>
-        {expanded === i && <div className="schedule-categories" role="group" aria-label={label + ' 可安排分类'}>
-          <button aria-pressed={all} onClick={() => patch(i, { categories: all ? [] : 'all' })}>全部分类</button>
+        {expanded === id && <div className="schedule-categories" role="group" aria-label={label + ' 可安排分类'}>
+          <button aria-pressed={all} onClick={() => patch(id, { categories: all ? [] : 'all' })}>全部分类</button>
           {categories.map(c => {
             const checked = ids.includes(c.id)
             return <button key={c.id} className={c.tone} aria-pressed={checked} onClick={() => {
-              const next = checked ? ids.filter(id => id !== c.id) : [...ids, c.id]
-              patch(i, { categories: next.length === categories.length ? 'all' : next })
+              const next = checked ? ids.filter(selectedId => selectedId !== c.id) : [...ids, c.id]
+              patch(id, { categories: next.length === categories.length ? 'all' : next })
             }}><i />{c.label}</button>
           })}
         </div>}
@@ -132,7 +141,9 @@ function Windows({ slots, categories, change }: {
       </div>
     })}
     <button className="schedule-add" onClick={() => {
-      save([...slots, { start: '09:00', end: '11:00', categories: 'all' }], slots.length)
+      const id = nextId + slots.length
+      save([...rows, { id, slot: { start: '09:00', end: '11:00', categories: 'all' } }])
+      setExpanded(id)
     }}><Plus />添加时段</button>
   </>
 }
@@ -146,7 +157,7 @@ export type ScheduleProps = {
 
 export function ScheduleButton({ date, active, categories, filter, apply }: ScheduleProps & { date: string }) {
   const { value, choose, unsaved } = useJsonPreference('strick-mode.schedule.v1', defaultRules, validRules)
-  const rules = scheduleRules(value, categories)
+  const rules = useMemo(() => scheduleRules(value, categories), [value, categories])
   const kind = dayKind(date)
   const [tab, setTab] = useState(kind)
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
@@ -174,7 +185,7 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
     .map(task => ({ task, start: preview.starts.get(task.id)! }))
     .sort((a, b) => a.start.localeCompare(b.start)) : []
   const scope = findCategory(categories, filter)?.label ?? '全部分类'
-  const ordered = rules.categories.map(id => findCategory(categories, id)!)
+  const ordered = rules.categories.map(id => findCategory(categories, id)).filter(c => c !== undefined)
   return <>
     <button className="schedule-trigger" aria-haspopup="dialog" aria-expanded={!!anchor}
       title={rules.pendingOnly ? '单击设置排程，双击安排待定任务' : '单击设置排程，双击重排未完成任务'} onClick={e => {

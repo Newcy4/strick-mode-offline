@@ -52,9 +52,9 @@ export function validateDraft(task: Task, initial: Task, fields: RepeatFields, t
   const invalidStop = repeating && !!stopOn && stopOn < minStop
   const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
   const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
-  const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= limits.plannedMinutes
-  const canSave = !invalidStop && validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
-  return { repeating, minStop, invalidStop, invalidDate, canSave }
+  const invalidMinutes = !Number.isInteger(task.minutes) || task.minutes < 0 || task.minutes > limits.plannedMinutes
+  const canSave = !invalidStop && !invalidMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
+  return { repeating, minStop, invalidStop, invalidDate, invalidMinutes, canSave }
 }
 
 export function ruleFromDraft(task: Task, fields: RepeatFields, previous?: WeeklyRule): WeeklyRule {

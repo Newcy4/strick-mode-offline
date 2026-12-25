@@ -6,7 +6,8 @@ import type { Task } from '../domain/model'
 
 type Estimate = Pick<Task, 'plannedStart' | 'minutes'>
 
-export function EstimateFields({ plannedStart, minutes, update }: Estimate & {
+export function EstimateFields({ plannedStart, minutes, invalid, update }: Estimate & {
+  invalid: boolean
   update: (patch: Partial<Estimate>) => void
 }) {
   return <>
@@ -20,8 +21,11 @@ export function EstimateFields({ plannedStart, minutes, update }: Estimate & {
     <div className="field"><strong><Clock3 />预计用时（分钟）</strong>
       <div className="dates">
         {[15, 30, 45, 60].map(n => <button key={n} type="button" aria-pressed={minutes === n} onClick={() => update({ minutes: n })}>{n}</button>)}
-        <input aria-label="预计用时" type="number" placeholder="不限" min="0" max={limits.plannedMinutes} value={minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
+        <input aria-label="预计用时" type="number" placeholder="不限" min="0" max={limits.plannedMinutes}
+          aria-invalid={invalid} aria-describedby={invalid ? 'minutes-error' : undefined}
+          value={minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
       </div>
+      {invalid && <p role="alert" id="minutes-error">预计用时需为 0 到 {limits.plannedMinutes} 之间的整数，留空表示不限。</p>}
     </div>
   </>
 }

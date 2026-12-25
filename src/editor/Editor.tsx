@@ -52,7 +52,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
   const { pattern, amount, days, start, stopOn } = fields
   const monday = weekOf(cursor)[0]
   const setStart = (start: string) => setFields({ ...fields, start })
-  const { repeating, minStop, invalidStop, invalidDate, canSave } = validateDraft(task, initial, fields, today, previous)
+  const { repeating, minStop, invalidStop, invalidDate, invalidMinutes, canSave } = validateDraft(task, initial, fields, today, previous)
   const [creating, setCreating] = useState(false)
   const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
@@ -114,7 +114,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>
         <button type="button" aria-pressed={start === addDays(monday, 7)} onClick={() => setStart(addDays(monday, 7))}>下一周开始</button>
       </div>}
-      <EstimateFields minutes={task.minutes} plannedStart={task.plannedStart} update={update} />
+      <EstimateFields invalid={invalidMinutes} minutes={task.minutes} plannedStart={task.plannedStart} update={update} />
       {repeating && <RepeatStopField value={stopOn} min={minStop} invalid={invalidStop}
         byCount={pattern === 'count'} change={stopOn => setFields({ ...fields, stopOn })} />}
       {task.done && !repeating && <div className="editor-actual">

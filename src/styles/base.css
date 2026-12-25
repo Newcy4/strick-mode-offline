@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 body,h1,h2,h3,p { margin: 0; }
 button,input,textarea,select,a { color: inherit; font: inherit; margin: 0; }
-input:not([type=checkbox],[type=file]),textarea,select {
+input:not([type=checkbox],[type=radio],[type=file]),textarea,select {
   -webkit-appearance: none; appearance: none; background-color: white; line-height: 1.4;
 }
 input[type=number] { appearance: textfield; }

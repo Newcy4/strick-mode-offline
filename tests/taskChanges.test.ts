@@ -171,3 +171,16 @@ test('过期的批量关联选择不能重新关联已删除的目标，也不�
   const linked = { ...board(task('a', { goalId: other.id })), goals: [first, other] }
   equal(setGoalLinks(linked, first.id, monday, selected).tasks[0].goalId, other.id)
 })
+
+test('预计用时只接受 0 至 1440 的整数，普通和重复任务共用错误提示与保存条件', () => {
+  const initial = task('a')
+  for (const pattern of ['once', 'count'] as const) {
+    const fields = { ...repeatDefaults(initial, monday), pattern }
+    for (const minutes of [-1, 0, 1.5, 1, 1440, 1441, NaN]) {
+      const validation = validateDraft({ ...initial, minutes }, initial, fields, monday)
+      const valid = [0, 1, 1440].includes(minutes)
+      equal(validation.invalidMinutes, !valid)
+      equal(validation.canSave, valid)
+    }
+  }
+})

@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { CalendarDays, Check, Clock3, Inbox, RotateCcw, Trash2 } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
-import { findCategory, type CategoryOption } from '../domain/categories'
+import type { CategoryOption } from '../domain/categories'
 import { expiresAt } from '../domain/trash'
-import type { DeletedTask } from '../domain/model'
+import type { Category, DeletedTask } from '../domain/model'
 import { addDays, dateKey } from '../domain/date'
 
 type Props = {
   items: DeletedTask[]
-  categories: CategoryOption[]
+  categoryFor: (id: Category) => CategoryOption
   today: string
   close: () => void
   restore: (id: string) => void
@@ -22,7 +22,7 @@ function stamp(ms: number, today: string) {
   return label + ' ' + date.toTimeString().slice(0, 5)
 }
 
-export function RecycleBin({ items, categories, today, close, restore, empty }: Props) {
+export function RecycleBin({ items, categoryFor, today, close, restore, empty }: Props) {
   // A new list from another tab or automatic expiry requires a fresh confirmation.
   const [confirming, setConfirming] = useState<DeletedTask[]>()
   const [failed, setFailed] = useState(false)
@@ -43,7 +43,7 @@ export function RecycleBin({ items, categories, today, close, restore, empty }: 
       {!!items.length && <ul>
         {items.map(item => {
           const { task } = item
-          const category = findCategory(categories, task.category)!
+          const category = categoryFor(task.category)
           return <li key={item.id} className={category.tone}>
             <div>
               <strong title={task.title}>{task.done && <Check aria-label="已完成" />}{task.title}</strong>
