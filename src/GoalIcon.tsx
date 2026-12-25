@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Target, X } from 'lucide-react'
-import { Swatches } from './CategorySettings'
+import { Swatches } from './components/Swatches'
 import { emojiPattern } from './goals'
 import type { GoalIcon } from './domain/model'
 

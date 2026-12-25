@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Target, Plus } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
-import { GoalMeter } from './GoalPanel'
+import { GoalMeter } from './GoalMeter'
+import { ProgressRing } from './components/ProgressRing'
 import { goalStats } from './goals'
 import { type View } from './planner'
 import type { Goal, Task } from './domain/model'
@@ -51,17 +52,6 @@ type ProgressProps = {
   openGoals: (id?: string) => void
   openDay: (date: string) => void
   drop: (id: string) => { 'data-zone': string; 'data-date': string; 'data-over'?: boolean }
-}
-
-export function ProgressRing({ percent }: { percent: number }) {
-  return <div className="progress-ring">
-    <svg viewBox="0 0 88 88" aria-hidden="true">
-      <circle cx="44" cy="44" r="39" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="8" />
-      <circle cx="44" cy="44" r="39" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="8"
-        pathLength="100" strokeDasharray={percent + ' 100'} transform="rotate(-90 44 44)" />
-    </svg>
-    <b>{percent}<small>%</small></b>
-  </div>
 }
 
 export function Progress({ tasks, period, week, cursor, today, goals, draggingOverGoal, openGoals, openDay, drop }: ProgressProps) {

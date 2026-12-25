@@ -3,32 +3,9 @@ import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { categoryOptions, findCategory, type CategoryOption } from "./categories";
 import { useDrag } from "./drag";
 import { Dialog } from "./Dialog";
-import { tones, type Category, type CustomCategory, type Planner, type Tone } from "./domain/model";
+import { Swatches } from "./components/Swatches";
+import type { Category, CustomCategory, Planner, Tone } from "./domain/model";
 import { limits } from "./domain/limits";
-
-export function Swatches({
-  tone,
-  change,
-}: {
-  tone: Tone;
-  change: (tone: Tone) => void;
-}) {
-  return (
-    <div className="swatches">
-      {(Object.keys(tones) as Tone[]).map((t) => (
-        <button
-          type="button"
-          key={t}
-          className={t}
-          aria-pressed={t === tone}
-          title={tones[t]}
-          aria-label={tones[t]}
-          onClick={() => change(t)}
-        />
-      ))}
-    </div>
-  );
-}
 
 type Props = {
   mode: "create" | "manage";
