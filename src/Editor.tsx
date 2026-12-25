@@ -6,16 +6,19 @@ import { EstimateFields, RepeatStopField } from './editor/TimeFields'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions, findCategory } from './categories'
 import { CategorySettings, type CategoryActions } from './CategorySettings'
-import { canSchedule, type PlanChange } from './planner'
+import type { PlanChange } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
 import { DeferPopover, DeferralHistory } from './Deferral'
 import { GoalForm } from './GoalForm'
-import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
+import {
+  copyDraft, followGoal, repeatDefaults, ruleFromDraft, suggestionFields, switchPattern, validateDraft, type RepeatDraft,
+} from './editor/taskDraft'
+import { PatternPicker } from './RepeatTasks'
 import { PriorityPicker } from './Priority'
 import { TaskNameInput } from './TaskNameInput'
 import type { Goal, Planner, Task, WeeklyRule } from './domain/model'
-import { addDays, elapsed, weekOf, weekday } from './domain/date'
+import { addDays, weekOf } from './domain/date'
 import { limits } from './domain/limits'
 
 type EditorProps = {
@@ -44,24 +47,12 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
   // A category transfer can update the rule while its editor stays open.
   const original = draft?.previous
   const previous = original && data.rules.find(r => r.id === original.id && r.start === original.start)
-  const schedule = previous?.schedule
   const goal = goals.find(g => g.id === task.goalId)
-  const [pattern, setPattern] = useState<Pattern>(schedule && 'days' in schedule ? 'days' : draft ? 'count' : 'once')
-  const [amount, setAmount] = useState(String(schedule && 'count' in schedule ? schedule.count : (goal?.cycle === 'week' ? Math.min(goal.target, limits.weeklyCount) : 1)))
-  const [customCount, setCustomCount] = useState(false)
-  const [days, setDays] = useState(schedule && 'days' in schedule ? schedule.days : [weekday(initial.date || cursor)])
+  const [fields, setFields] = useState(() => repeatDefaults(initial, cursor, goal, draft && { ...draft, previous }))
+  const { pattern, amount, days, start, stopOn } = fields
   const monday = weekOf(cursor)[0]
-  const first = previous ? (previous.start > monday ? previous.start : monday) :
-    task.id ? addDays(monday, 7) : weekOf(initial.date || cursor)[0]
-  const [start, setStart] = useState(first)
-  const [stopOn, setStopOn] = useState(previous?.stopOn ?? '')
-  const repeating = pattern !== 'once'
-  const minStop = previous ? start : addDays(start, 1)
-  const invalidStop = repeating && !!stopOn && stopOn < minStop
-  const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
-  const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
-  const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= limits.plannedMinutes
-  const canSave = !invalidStop && validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
+  const setStart = (start: string) => setFields({ ...fields, start })
+  const { repeating, minStop, invalidStop, invalidDate, canSave } = validateDraft(task, initial, fields, today, previous)
   const [creating, setCreating] = useState(false)
   const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
@@ -77,31 +68,15 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
   const editor = <Dialog title={repeating ? previous ? '编辑重复任务' : '新建重复任务' : task.id ? '编辑任务' : '新建任务'} close={close} action={planButton}>
     <form className="task-form" onSubmit={e => {
       e.preventDefault()
-      const title = task.title.trim()
       if (!canSave) return
-      if (!repeating) {
-        save({ ...task, category, title, demo: false })
-        return
-      }
-      const { minutes, plannedStart, priority, goalId, notes } = task
-      saveRule({
-        id: previous?.id ?? crypto.randomUUID(), start: weekOf(start)[0], stopOn: stopOn || undefined,
-        schedule: pattern === 'count' ? { count: Number(amount) } : { days },
-        template: { title, category, priority, minutes, plannedStart, goalId, notes },
-      }, previous)
+      const edited = { ...task, category, title: task.title.trim(), demo: false }
+      if (repeating) saveRule(ruleFromDraft(edited, fields, previous), previous)
+      else save(edited)
     }}>
       {history}
       <TaskNameInput value={task.title} today={today} categories={categories} source={!task.id && !previous ? data : undefined}
         change={title => update({ title })}
-        reuse={({ title, category, priority, plannedStart, minutes, goalId, notes }) => {
-          // Preserve the destination chosen in the day timeline or goal panel.
-          update({
-            title, category, priority, notes,
-            goalId: initial.goalId ?? goalId,
-            plannedStart: initial.plannedStart ?? plannedStart,
-            minutes: initial.plannedStart ? initial.minutes : minutes,
-          })
-        }} />
+        reuse={suggestion => update(suggestionFields(initial, suggestion))} />
       <div className="field">
         <strong>分类
           <button type="button" className="icon manage-categories" title="管理分类" aria-label="管理分类" aria-haspopup="dialog"
@@ -116,14 +91,10 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
       </div>
       <PriorityPicker value={task.priority} change={priority => update({ priority })} />
       {task.repeat ? <p className="goal-hint">重复任务 · 编辑或删除仅影响这一次。整组修改请打开任务池的「重复任务」。</p> :
-        <PatternPicker pattern={pattern} locked={!!draft} setPattern={next => {
-          if (pattern === 'once') {
-            if (!task.id) setStart(weekOf(task.date || cursor)[0])
-            if (!customCount && goal?.cycle === 'week') setAmount(String(Math.min(limits.weeklyCount, goal.target)))
-            setDays([weekday(task.date || cursor)])
-          }
-          setPattern(next)
-        }} setAmount={v => { setCustomCount(true); setAmount(v) }} amount={amount} days={days} setDays={setDays} />}
+        <PatternPicker pattern={pattern} locked={!!draft} amount={amount} days={days}
+          setPattern={next => setFields(switchPattern(fields, next, task, cursor, goal))}
+          setAmount={amount => setFields({ ...fields, amount, customCount: true })}
+          setDays={days => setFields({ ...fields, days })} />}
       {repeating ? <div className="repeat-start">
         <label>起始周<DatePicker label="起始周" disabled={!!previous} value={start}
           onChange={day => setStart(weekOf(day)[0])} /></label>
@@ -145,7 +116,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
       </div>}
       <EstimateFields minutes={task.minutes} plannedStart={task.plannedStart} update={update} />
       {repeating && <RepeatStopField value={stopOn} min={minStop} invalid={invalidStop}
-        byCount={pattern === 'count'} change={setStopOn} />}
+        byCount={pattern === 'count'} change={stopOn => setFields({ ...fields, stopOn })} />}
       {task.done && !repeating && <div className="editor-actual">
         <ActualTimeFields value={task.actual}
           change={time => update({ actual: time.start || time.end || time.nextDay ? time : undefined })}
@@ -155,7 +126,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
         <GoalSymbol icon={goal?.icon} />
         <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => {
           const linked = goals.find(g => g.id === e.target.value)
-          if (!customCount && !previous && linked?.cycle === 'week') setAmount(String(Math.min(limits.weeklyCount, linked.target)))
+          if (!previous) setFields(followGoal(fields, linked))
           update({ goalId: linked?.id })
         }}>
           <option value="">不关联目标</option>
@@ -167,7 +138,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
       <footer>
         {task.id && !repeating && <>
           <button type="button" aria-label="删除任务" title={task.previousId ? '删除本次安排，恢复上一步' : '删除任务'} className="icon danger" onClick={remove}><Trash2 /></button>
-          <button type="button" title="复制为新任务" className="icon" onClick={() => update({ id: '', done: false, actual: undefined, repeat: undefined, previousId: undefined, deferral: undefined })}><Copy /></button>
+          <button type="button" title="复制为新任务" className="icon" onClick={() => setTask(copyDraft(task))}><Copy /></button>
         </>}
         <button type="button" className="quiet" onClick={close}>取消</button>
         <button type="submit" className="primary" disabled={!canSave}><Check />{repeating ? previous ? '保存规则' : '创建重复任务' : task.id ? '保存' : '创建任务'}</button>

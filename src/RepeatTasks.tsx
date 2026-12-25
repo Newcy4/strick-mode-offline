@@ -5,9 +5,7 @@ import { description, isOpenRule } from './repeats'
 import type { Goal, WeeklyRule } from './domain/model'
 import { weekdays } from './domain/date'
 import { limits } from './domain/limits'
-
-export type RepeatDraft = { previous?: WeeklyRule; goalId?: string }
-export type Pattern = 'once' | 'count' | 'days'
+import type { Pattern, RepeatDraft } from './editor/taskDraft'
 
 export function PatternPicker({ pattern, setPattern, locked, amount, setAmount, days, setDays }: {
   pattern: Pattern

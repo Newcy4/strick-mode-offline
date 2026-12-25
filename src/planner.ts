@@ -1,4 +1,5 @@
-import { priorityNames, type Category, type PlanRecord, type Task } from './domain/model'
+import { occurrence } from './repeats'
+import { priorityNames, type ActualTime, type Category, type Planner, type PlanRecord, type Task } from './domain/model'
 import { elapsed, weekOf, weekday } from './domain/date'
 
 export type PlanChange = { kind: 'defer'; date: string; reason: string } | { kind: 'cancel'; reason: string }
@@ -134,6 +135,36 @@ export function move(tasks: Task[], id: string, date: string, today: string,
     }
   }
   return result
+}
+
+export function saveTask(data: Planner, draft: Task, today: string): Planner {
+  const tasks = draft.id ? move(data.tasks, draft.id, draft.date, today, { edited: draft })
+    : [...data.tasks, { ...draft, id: crypto.randomUUID() }]
+  return { ...data, tasks }
+}
+
+// Completion alone does not mark a generated task as personally adjusted.
+export function setCompletion(data: Planner, id: string, done: boolean, actual?: ActualTime): Planner {
+  const current = data.tasks.find(t => t.id === id)
+  if (!current || current.cancellation) return data
+  const recorded = done ? actual : undefined
+  const tasks = data.tasks.map(t => t.id === id
+    ? { ...t, done, actual: recorded, demo: recorded ? false : t.demo } : t)
+  return { ...data, tasks }
+}
+
+export function changeTaskPlan(data: Planner, task: Task, change: PlanChange, today: string, before?: string): Planner {
+  if (task.done || task.cancellation || data.tasks.some(t => t.previousId === task.id)) return data
+  if (change.kind === 'cancel') {
+    const cancellation = { at: Date.now(), reason: change.reason.trim() }
+    return { ...data, tasks: data.tasks.map(t => t.id === task.id ? occurrence(task, { cancellation }) : t) }
+  }
+  const tasks = move(data.tasks, task.id, change.date, today, { before, edited: task, deferReason: change.reason })
+  return tasks === data.tasks ? data : { ...data, tasks }
+}
+
+export function restoreCancelled(data: Planner, id: string): Planner {
+  return { ...data, tasks: data.tasks.map(t => t.id === id ? { ...t, cancellation: undefined } : t) }
 }
 
 export function examples(today: string): Task[] {

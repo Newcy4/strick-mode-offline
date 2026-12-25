@@ -1,7 +1,6 @@
 import type { Planner, Task, WeeklyRule } from './domain/model'
 import { addDays, weekOf, weekdays } from './domain/date'
 
-
 export function description(rule: WeeklyRule) {
   const s = rule.schedule
   if ('count' in s) return '每周 ' + s.count + ' 次 · 任务池'

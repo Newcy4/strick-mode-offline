@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'lucide-react'
 import { DayCell, DayDetail } from '../board/DayCell'
 import { TaskCard, type CardMode } from '../board/TaskCard'
-import { activeTasks, latestTasks, canSchedule, type PlanChange, move, priorCards, successors, type View } from '../planner'
+import {
+  activeTasks, canSchedule, changeTaskPlan, latestTasks, move, priorCards, restoreCancelled, saveTask,
+  setCompletion, successors, type PlanChange, type View,
+} from '../planner'
 import { categoryInUse, categoryOptions, findCategory, removeCategory, saveCategory } from '../categories'
 import { useBoardShortcuts } from './useBoardShortcuts'
 import { SettingsDialog } from './SettingsDialog'
@@ -16,14 +19,15 @@ import {
 } from '../goals'
 import { MiniCalendar, Progress } from '../Calendar'
 import { Statistics } from '../Statistics'
-import { RepeatManager, type RepeatDraft } from '../RepeatTasks'
-import { isOpenRule, occurrence, project, revise, scopedPool, stackPool } from '../repeats'
+import type { RepeatDraft } from '../editor/taskDraft'
+import { RepeatManager } from '../RepeatTasks'
+import { isOpenRule, project, revise, scopedPool, stackPool } from '../repeats'
 import { RecycleBin } from '../RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from '../trash'
 import { Sidebar } from '../board/Sidebar'
 import { Toolbar } from '../board/Toolbar'
 import { DayView } from '../DayView'
-import type { ScheduleResult } from '../autoSchedule'
+import { applySchedule, type ScheduleResult } from '../autoSchedule'
 import { planAt } from '../timeline'
 import { useDrag } from '../drag'
 import { useTheme } from '../Theme'
@@ -215,21 +219,16 @@ export function App() {
     }
   }
   function save(task: Task) {
-    const next = task.id ? move(tasks, task.id, task.date, today, { edited: task })
-      : [...tasks, { ...task, id: crypto.randomUUID() }]
-    commit({ ...data, tasks: next }, !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
+    commit(saveTask(data, task, today), !task.date ? '已放入任务池' : task.id ? '任务已更新' : '任务已创建')
     if (task.date && !isInPeriod(task.date)) navigate(task.date)
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
     setEditing(undefined)
   }
-  function applySchedule({ starts, message }: ScheduleResult) {
-    if (!starts.size) return notify(message, false)
-    const scheduled = tasks.map(task => {
-      const plannedStart = starts.get(task.id)
-      return plannedStart ? occurrence(task, { plannedStart, demo: false }) : task
-    })
-    commit({ ...data, tasks: scheduled }, message)
+  function schedule({ starts, message }: ScheduleResult) {
+    const next = applySchedule(data, starts)
+    if (next === data) return notify(message, false)
+    commit(next, message)
   }
   function remove(task: Task) {
     const previous = task.previousId && byId.get(task.previousId)
@@ -282,23 +281,21 @@ export function App() {
     setDeferring(undefined)
     setGoalPanel(undefined)
     if (category !== 'all' && task.category !== category) setCategory('all')
-    if (change.kind === 'cancel') {
-      const cancellation = { at: Date.now(), reason: change.reason.trim() }
-      commit({ ...data, tasks: tasks.map(t => t.id === task.id ? occurrence(task, { cancellation }) : t) }, '任务已取消，可在卡片中恢复')
-      return
-    }
+    const before = change.kind === 'defer'
+      ? change.date ? forDay(tasks, change.date)[0]?.id : pool[0]?.task.id
+      : undefined
+    const next = changeTaskPlan(data, task, change, today, before)
+    if (next === data) return
+    if (change.kind === 'cancel') return commit(next, '任务已取消，可在卡片中恢复')
     const { date } = change
-    const before = date ? forDay(tasks, date)[0]?.id : pool[0]?.task.id
-    const next = move(tasks, task.id, date, today, { before, edited: task, deferReason: change.reason })
-    if (next === tasks) return
-    commit({ ...data, tasks: next }, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
+    commit(next, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
     setDetail('')
     if (date) setDrawer(false)
     showDestination(date)
   }
   function restorePlan(task: Task) {
     closeEditor()
-    commit({ ...data, tasks: tasks.map(t => t.id === task.id ? { ...t, cancellation: undefined } : t) }, '已删除取消记录，任务已恢复')
+    commit(restoreCancelled(data, task.id), '已删除取消记录，任务已恢复')
   }
   function showDestination(date: string) {
     if (date) {
@@ -317,13 +314,13 @@ export function App() {
     return items.sort((a, b) => rank(a) - rank(b))
   }
   function changeCompletion(task: Task, done: boolean, actual?: ActualTime) {
-    if (byId.get(task.id)?.cancellation) return
+    const next = setCompletion(data, task.id, done, actual)
+    if (next === data) return
     if (task.done !== done) animateCompletion(task)
     let message = '已完成「' + task.title + '」'
     if (!done) message = task.actual ? '已取消完成并清除实际时间' : '已标记为未完成'
     else if (task.done) message = '已保存实际时间'
-    const next = tasks.map(t => t.id === task.id ? { ...t, done, actual, demo: actual ? false : t.demo } : t)
-    commit({ ...data, tasks: next }, message)
+    commit(next, message)
   }
   function toggle(task: Task) {
     changeCompletion(task, !task.done)
@@ -461,7 +458,7 @@ export function App() {
         </button>
       </nav>
       {daily ? <DayView date={cursor} today={today} tasks={forDay(visible, cursor)} draft={newTask(cursor)}
-        schedule={{ active: scheduleSource === data ? active : activeTasks(scheduleSource.tasks), categories, filter: category, apply: applySchedule }}
+        schedule={{ active: scheduleSource === data ? active : activeTasks(scheduleSource.tasks), categories, filter: category, apply: schedule }}
         {...{ nextById, categoryFor, toggle, start, drag }} edit={setEditing} record={recordTime} defer={setDeferring}
         overUntimed={target?.zone === 'untimed'} blocked={!!blocked} /> :
         <div className="board-scroll" data-scroll ref={board}>

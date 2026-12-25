@@ -1,6 +1,7 @@
+import { occurrence } from './repeats'
 import type { CategoryOption } from './categories'
 import { step, timelineTime } from './timeline'
-import type { Category, Priority, Task } from './domain/model'
+import type { Category, Planner, Priority, Task } from './domain/model'
 import { addDays, clock, dateKey, dayMinutes, isTime, minutesOf, weekday } from './domain/date'
 
 export type DayKind = 'workday' | 'weekend'
@@ -168,4 +169,15 @@ export function scheduleDay(active: Task[], date: string, filter: Category | 'al
     unchanged && unchanged + ' 项保留原时间',
   ].filter(Boolean).join('，')
   return { starts, remaining, unchanged, message }
+}
+
+// Apply to the displayed period only. Extra tasks used to find occupied
+// slots (e.g. a Sunday night repeat) are never part of this write.
+export function applySchedule(data: Planner, starts: ReadonlyMap<string, string>): Planner {
+  if (!starts.size) return data
+  const tasks = data.tasks.map(task => {
+    const plannedStart = starts.get(task.id)
+    return plannedStart ? occurrence(task, { plannedStart, demo: false }) : task
+  })
+  return { ...data, tasks }
 }

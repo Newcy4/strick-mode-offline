@@ -1,28 +1,9 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { findCategory, type CategoryOption } from './categories'
-import { activeTasks } from './planner'
-import { project } from './repeats'
+import { weeklySuggestions } from './editor/taskDraft'
 import type { Planner, Task } from './domain/model'
-import { duration, weekOf, weekday, weekdays } from './domain/date'
+import { duration, weekday, weekdays } from './domain/date'
 import { limits } from './domain/limits'
-
-function weeklySuggestions(data: Planner, today: string) {
-  const week = weekOf(today)
-  const tasks = activeTasks(project(data, week).tasks)
-  const latest = new Map<string, Task>()
-  // Later rows win ties when two tasks share the same scheduled time.
-  for (const task of tasks) {
-    if (!week.includes(task.date)) continue
-    const key = task.title.trim().toLowerCase()
-    const previous = latest.get(key)
-    if (!previous || scheduledTime(task) >= scheduledTime(previous)) latest.set(key, task)
-  }
-  return [...latest.values()].sort((a, b) => scheduledTime(b).localeCompare(scheduledTime(a)))
-}
-
-function scheduledTime(task: Task) {
-  return task.date + (task.plannedStart ?? '')
-}
 
 type Props = {
   value: string
