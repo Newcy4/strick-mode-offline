@@ -1,9 +1,9 @@
-import { categoryOptions } from '../categories'
+import { categoryOptions } from '../domain/categories'
 import { dateKey } from '../domain/date'
 import { examples, withExamples } from '../domain/examples'
 import { cycleNames, tones, type Planner, type WeeklyRule } from '../domain/model'
-import { expandHistory, validPlanRecords, validPriority } from '../planner'
-import { pruneTrash } from '../trash'
+import { expandHistory, validPlanRecords, validPriority } from '../domain/planner'
+import { pruneTrash } from '../domain/trash'
 
 const storageKey = 'strick-mode.planner.v3'
 

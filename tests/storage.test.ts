@@ -1,11 +1,11 @@
 import { deepEqual, equal, ok } from 'node:assert/strict'
 import { test } from 'node:test'
 import { commitSnapshot, emptyBin, importSnapshot, plannerState, pruneSnapshot, undoSnapshot } from '../src/app/plannerState'
-import { categoryOptions } from '../src/categories'
-import { readJsonPreference, stringList } from '../src/storage/jsonPreference'
-import { applySchedule, defaultRules, scheduleRules, validRules } from '../src/autoSchedule'
+import { categoryOptions } from '../src/domain/categories'
+import { parseJson, stringList } from '../src/lib/json'
+import { applySchedule, defaultRules, scheduleRules, validRules } from '../src/domain/autoSchedule'
 import { readPlanner, writePlanner } from '../src/storage/plannerStorage'
-import { recycle } from '../src/trash'
+import { recycle } from '../src/domain/trash'
 import { board, monday, task } from './fixtures'
 
 const v1 = 'strick-mode.tasks.v1'
@@ -121,10 +121,10 @@ test('清空回收站先写后生效，失败保留全部状态，成功只允�
 
 test('偏好损坏或缺失时回退，排程顺序和有效分类从偏好重新计算，不改变原值', () => {
   for (const saved of ['', '{', 'null', '{"priorities":true}', '[1]']) {
-    deepEqual(readJsonPreference(saved, [], stringList), [])
-    equal(readJsonPreference(saved, defaultRules, validRules), defaultRules)
+    deepEqual(parseJson(saved, [], stringList), [])
+    equal(parseJson(saved, defaultRules, validRules), defaultRules)
   }
-  deepEqual(readJsonPreference('["work","life"]', [], stringList), ['work', 'life'])
+  deepEqual(parseJson('["work","life"]', [], stringList), ['work', 'life'])
   const saved = { ...defaultRules, workday: [...defaultRules.workday].reverse(), categories: ['custom-gone', 'study'] }
   const rules = scheduleRules(saved, categoryOptions({}))
   deepEqual(rules.workday, defaultRules.workday)

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Dialog } from '../Dialog'
-import type { View } from '../planner'
+import { Dialog } from '../components/Dialog'
+import type { View } from '../domain/planner'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { dayNumber, monthNumber, weekday, weekdays } from '../domain/date'
 import type { Task } from '../domain/model'

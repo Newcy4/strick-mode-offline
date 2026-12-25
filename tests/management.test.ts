@@ -1,17 +1,17 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseBackup } from '../src/backup'
-import { categoryInUse, categoryOptions, removeCategory, saveCategory } from '../src/categories'
+import { parseBackup } from '../src/storage/backup'
+import { categoryInUse, categoryOptions, removeCategory, saveCategory } from '../src/domain/categories'
 import { weekOf } from '../src/domain/date'
 import type { CustomCategory, Goal, Planner } from '../src/domain/model'
 import {
   addGoal, advanceGoal, linkableTasks, linkTask, pinGoal, removeGoal, reorderGoals,
   setGoalIcon, setGoalLinks, updateGoal,
-} from '../src/goals'
-import { activeTasks, move } from '../src/planner'
-import { project } from '../src/repeats'
-import { report } from '../src/report'
-import { recover, recycle } from '../src/trash'
+} from '../src/domain/goals'
+import { activeTasks, move } from '../src/domain/planner'
+import { project } from '../src/domain/repeats'
+import { report } from '../src/domain/report'
+import { recover, recycle } from '../src/domain/trash'
 import { board, monday, rule, task } from './fixtures'
 
 const category: CustomCategory = { id: 'custom-review', label: '回顾', tone: 'teal' }

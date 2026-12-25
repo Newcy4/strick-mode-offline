@@ -9,11 +9,11 @@
 | 范围 | 入口 | 结果与提交 |
 | --- | --- | --- |
 | 0 回归基线 | [测试入口](../tests/run.ts)、[业务回归](../tests/planner.test.ts) | 保留原排程测试。增加统一测试命令，覆盖既有日期、历史、重复、回收站、统计、目标、备份规则。首批用例先在原实现通过。见 `dbdede7` |
-| 1A 公共定义 | [数据模型](../src/domain/model.ts)、[本地时间](../src/domain/date.ts)、[上限](../src/domain/limits.ts)、[分类](../src/categories.ts) | 持久化类型不再互相引用各业务实现。时间轴与实际用时共享换算，表单和备份共享上限，分类缺失时仍由使用方选择处理方式。见 `a3fd318`、`3e420fc` |
-| 3A、3E 应用入口 | [App](../src/app/App.tsx)、[快捷键](../src/app/useBoardShortcuts.ts)、[设置](../src/app/SettingsDialog.tsx) | 挂载、侧栏、工具栏、设置和快捷键分离。根部仍协调导航、拖动、弹窗、持久化与撤销。见 `ee52172`、`cbe42ef` |
+| 1A 公共定义 | [数据模型](../src/domain/model.ts)、[本地时间](../src/domain/date.ts)、[上限](../src/domain/limits.ts)、[分类](../src/domain/categories.ts) | 持久化类型不再互相引用各业务实现。时间轴与实际用时共享换算，表单和备份共享上限，分类缺失时仍由使用方选择处理方式。见 `a3fd318`、`3e420fc` |
+| 3A、3E 应用入口 | [App](../src/app/App.tsx)、[快捷键](../src/app/useBoardShortcuts.ts)、[设置](../src/settings/SettingsDialog.tsx) | 挂载、侧栏、工具栏、设置和快捷键分离。根部仍协调导航、拖动、弹窗、持久化与撤销。见 `ee52172`、`cbe42ef` |
 | 3B～3D 界面拆分 | [任务卡](../src/board/TaskCard.tsx)、[日期格和详情](../src/board/DayCell.tsx)、[时间字段](../src/editor/TimeFields.tsx)、[取消记录](../src/editor/CancellationRecord.tsx) | 普通卡片保留四种展示。日视图继续单独布局，共用补记和推迟入口的显示判断。编辑器保留同一份草稿和原校验时机。见 `c64e7da`、`f45e9de` |
 | 4A 排序 | [重排函数](../src/components/reorder.ts)、[列表交互](../src/components/useSortableList.ts)、[排序测试](../tests/reorder.test.ts) | 分类、目标、排程共用插入位置和方向键处理。前两者即时保存，排程仍需确认。保留排程触屏手柄和列表间的落点限制。见 `6af279b` |
-| 4B、4C 浮层和展示 | [预览行为](../src/components/preview.ts)、[目标表单](../src/GoalForm.tsx)、[目标进度](../src/GoalMeter.tsx) | 备注和历史共享顶层预览、水平定位、关闭与清理。色板、进度环、目标控件独立，三个面板共用开关语义。见 `6cfd41e`、`86dc806` |
+| 4B、4C 浮层和展示 | [预览行为](../src/components/preview.ts)、[目标表单](../src/goals/GoalForm.tsx)、[目标进度](../src/goals/GoalMeter.tsx) | 备注和历史共享顶层预览、水平定位、关闭与清理。色板、进度环、目标控件独立，三个面板共用开关语义。见 `6cfd41e`、`86dc806` |
 | 样式核对 | [侧栏](../src/board/Sidebar.tsx) | 修改会被样式扫描误识别的两个标识符，消除两条多余规则。没有改动样式源文件。见 `998abc4` |
 
 ### 已执行的验证
@@ -48,10 +48,10 @@
 
 | 提交 | 建议先读 | 核心约束 |
 | --- | --- | --- |
-| `5718bda` | [目标](../src/goals.ts)、[分类](../src/categories.ts)、[引用替换](../src/domain/references.ts) | 目标删除、分类迁移都处理普通任务、历史卡、重复模板和回收站。引用迁移不标记为单次调整。分类、目标面板只能发起具体操作 |
-| `9699d9a` | [任务变更](../src/planner.ts)、[排程写入](../src/autoSchedule.ts)、[编辑草稿](../src/editor/taskDraft.ts) | 完成和补记不改变重复调整标记，取消、编辑及排程保留各自的标记规则。提取重复表单初始化、模式切换、截止日期、校验和名称建议 |
+| `5718bda` | [目标](../src/domain/goals.ts)、[分类](../src/domain/categories.ts)、[引用替换](../src/domain/references.ts) | 目标删除、分类迁移都处理普通任务、历史卡、重复模板和回收站。引用迁移不标记为单次调整。分类、目标面板只能发起具体操作 |
+| `9699d9a` | [任务变更](../src/domain/planner.ts)、[排程写入](../src/domain/autoSchedule.ts)、[编辑草稿](../src/editor/taskDraft.ts) | 完成和补记不改变重复调整标记，取消、编辑及排程保留各自的标记规则。提取重复表单初始化、模式切换、截止日期、校验和名称建议 |
 | `5df3834` | [读写与订阅](../src/storage/plannerStorage.ts)、[快照与撤销](../src/app/plannerState.ts)、[应用接入](../src/app/usePlanner.ts) | 保留 v3、v2、v1 的读取优先级，读失败时禁止自动覆盖。普通编辑先更新界面，导入与清空先写入成功。撤销最多 40 步，清空后只能撤销安全的近期操作。折叠与排程共用偏好解析，独立于备份和撤销 |
-| `bb12fe1` | [看板派生](../src/app/boardData.ts)、[落点操作](../src/app/taskDrop.ts)、[应用](../src/app/App.tsx) | 已保存快照供导出、分类、统计和建议使用。当前周期生成的实例只在相关操作时提交。周一可读取上周日跨夜占用，排程不会顺带保存上周临时实例。详情和任务池有各自的筛选口径 |
+| `bb12fe1` | [看板派生](../src/board/boardData.ts)、[落点操作](../src/board/taskDrop.ts)、[应用](../src/app/App.tsx) | 已保存快照供导出、分类、统计和建议使用。当前周期生成的实例只在相关操作时提交。周一可读取上周日跨夜占用，排程不会顺带保存上周临时实例。详情和任务池有各自的筛选口径 |
 | `30c4416`、`d147d23` | [看板拖放](../src/board/useTaskDrag.ts)、[列表排序](../src/components/useSortableList.ts)、[弹窗定位](../src/components/anchor.ts) | 两类拖放分别命中任务卡和排序行，共用指针跟踪与取消。目标图标保留侧边优先，排程、时间和推迟保留各自的定位和监听时机 |
 | `558c958` | [业务回归](../tests/planner.test.ts)、[看板回归](../tests/boardData.test.ts) | 补充推迟退回前序日期、前序改期后独立恢复、从下周修订保留受保护实例 |
 

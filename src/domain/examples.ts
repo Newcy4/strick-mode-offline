@@ -1,4 +1,4 @@
-import { latestTasks, priorCards } from '../planner'
+import { latestTasks, priorCards } from './planner'
 import { weekOf, weekday } from './date'
 import type { Category, Goal, Planner, Task } from './model'
 

@@ -1,9 +1,9 @@
 import type { PointerEvent } from 'react'
-import type { TaskTarget } from '../app/taskDrop'
+import type { TaskTarget } from './taskDrop'
 import { dayMinutes } from '../domain/date'
 import type { Task } from '../domain/model'
-import { useDrag } from '../drag'
-import type { Gesture } from '../timeline'
+import { useDrag } from '../components/drag'
+import type { Gesture } from '../domain/timeline'
 
 export function minuteAt(grid: HTMLElement, y: number) {
   const rect = grid.getBoundingClientRect()

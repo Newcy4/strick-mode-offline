@@ -1,10 +1,10 @@
 import { deepEqual, equal } from 'node:assert/strict'
 import { test } from 'node:test'
-import { readJsonPreference } from '../src/storage/jsonPreference'
-import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/autoSchedule'
-import { layout } from '../src/timeline'
-import { categoryOptions } from '../src/categories'
-import { activeTasks } from '../src/planner'
+import { parseJson } from '../src/lib/json'
+import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/domain/autoSchedule'
+import { layout } from '../src/domain/timeline'
+import { categoryOptions } from '../src/domain/categories'
+import { activeTasks } from '../src/domain/planner'
 import type { Task } from '../src/domain/model'
 
 const date = '2026-12-24' // Thursday
@@ -118,7 +118,7 @@ const replan = { ...defaultRules, pendingOnly: false }
 test('已有设置默认仅处理待定任务，关闭开关后连同上午未完成的任务一起重排', () => {
   const saved = JSON.stringify({ ...defaultRules, pendingOnly: undefined, priorities: ['urgent', 'important-urgent'] })
   equal(validRules(JSON.parse(saved)), true)
-  const rules = scheduleRules(readJsonPreference(saved, defaultRules, validRules), categoryOptions({}))
+  const rules = scheduleRules(parseJson(saved, defaultRules, validRules), categoryOptions({}))
   equal(rules.pendingOnly, true)
   equal(rules.priorities[0], 'urgent')
   const tasks = [

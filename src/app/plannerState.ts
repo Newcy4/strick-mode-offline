@@ -1,5 +1,5 @@
 import type { Planner } from '../domain/model'
-import { historyAfterEmpty, pruneTrash } from '../trash'
+import { historyAfterEmpty, pruneTrash } from '../domain/trash'
 
 export type PlannerState = {
   stored: Planner

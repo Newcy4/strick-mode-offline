@@ -1,8 +1,8 @@
 import { deepEqual, equal, ok } from 'node:assert/strict'
 import { test } from 'node:test'
-import { boardData } from '../src/app/boardData'
-import { taskDrop } from '../src/app/taskDrop'
-import { applySchedule, defaultRules, scheduleDay } from '../src/autoSchedule'
+import { boardData } from '../src/board/boardData'
+import { taskDrop } from '../src/board/taskDrop'
+import { applySchedule, defaultRules, scheduleDay } from '../src/domain/autoSchedule'
 import type { Planner, Task, WeeklyRule } from '../src/domain/model'
 import { board, monday, rule, task } from './fixtures'
 

@@ -1,5 +1,5 @@
 import { LockKeyhole, Trash2 } from 'lucide-react'
-import { operationTime } from '../Deferral'
+import { operationTime } from '../tasks/Deferral'
 import type { Goal, PlanRecord, Task } from '../domain/model'
 
 type Props = {

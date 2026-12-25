@@ -1,6 +1,6 @@
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, Inbox, Menu, PanelLeftOpen, Plus } from 'lucide-react'
 import { addDays, dayNumber, monthNumber, monthStart, monthTitle, weekday, weekdays } from '../domain/date'
-import type { View } from '../planner'
+import type { View } from '../domain/planner'
 
 type Props = {
   view: View

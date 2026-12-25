@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { useDrag } from '../drag'
+import { useDrag } from './drag'
 import { reorder } from './reorder'
 
 function locateRow(x: number, y: number, item: { id: string }) {

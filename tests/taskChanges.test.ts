@@ -1,15 +1,15 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict'
 import { test } from 'node:test'
-import { applySchedule } from '../src/autoSchedule'
+import { applySchedule } from '../src/domain/autoSchedule'
 import { weekOf } from '../src/domain/date'
 import type { Goal } from '../src/domain/model'
 import {
   copyDraft, followGoal, repeatDefaults, ruleFromDraft, suggestionFields, switchPattern, validateDraft, weeklySuggestions,
 } from '../src/editor/taskDraft'
-import { changeTaskPlan, move, restoreCancelled, saveTask, setCompletion } from '../src/planner'
-import { project, revise } from '../src/repeats'
-import { recover, recycle } from '../src/trash'
-import { timelineTime } from '../src/timeline'
+import { changeTaskPlan, move, restoreCancelled, saveTask, setCompletion } from '../src/domain/planner'
+import { project, revise } from '../src/domain/repeats'
+import { recover, recycle } from '../src/domain/trash'
+import { timelineTime } from '../src/domain/timeline'
 import { board, monday, rule, task } from './fixtures'
 
 const week = weekOf(monday)

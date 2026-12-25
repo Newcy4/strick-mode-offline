@@ -1,8 +1,8 @@
 import { addDays, elapsed, weekOf, weekday } from '../domain/date'
 import { limits } from '../domain/limits'
 import type { Goal, Planner, Task, WeeklyRule } from '../domain/model'
-import { activeTasks, canSchedule } from '../planner'
-import { project } from '../repeats'
+import { activeTasks, canSchedule } from '../domain/planner'
+import { project } from '../domain/repeats'
 
 export type RepeatDraft = { previous?: WeeklyRule; goalId?: string }
 export type Pattern = 'once' | 'count' | 'days'

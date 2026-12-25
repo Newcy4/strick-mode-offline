@@ -1,12 +1,12 @@
 import type { PointerEvent } from 'react'
 import { BookOpen, BriefcaseBusiness, Coffee, Dumbbell, Gamepad2, GripVertical, LockKeyhole, Repeat2, Tag } from 'lucide-react'
-import type { CategoryOption } from '../categories'
-import { DeferButton, DeferralBadge, LockedCard, type DeferTarget } from '../Deferral'
+import type { CategoryOption } from '../domain/categories'
+import { DeferButton, DeferralBadge, LockedCard, type DeferTarget } from '../tasks/Deferral'
 import { priorityNames, type Category, type Goal, type Task } from '../domain/model'
-import { GoalSymbol } from '../GoalIcon'
-import { NotePreview } from '../NotePreview'
-import { prioritySurface } from '../Priority'
-import { TaskDuration, TaskTick, TimeButton, timeDescription, type TimeTarget } from '../TaskTime'
+import { GoalSymbol } from '../goals/GoalIcon'
+import { NotePreview } from '../tasks/NotePreview'
+import { prioritySurface } from '../tasks/Priority'
+import { TaskDuration, TaskTick, TimeButton, timeDescription, type TimeTarget } from '../tasks/TaskTime'
 
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }
 
