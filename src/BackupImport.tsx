@@ -3,8 +3,9 @@ import { useRef, useState } from 'react'
 import { AlertCircle, FileJson, Upload } from 'lucide-react'
 import { Dialog } from './Dialog'
 import { parseBackup } from './backup'
-import { dateKey, latestTasks } from './planner'
-import type { Planner } from './goals'
+import { latestTasks } from './planner'
+import type { Planner } from './domain/model'
+import { dateKey } from './domain/date'
 
 export function BackupImport({ restore }: { restore: (data: Planner) => boolean }) {
   const picker = useRef<HTMLInputElement>(null)

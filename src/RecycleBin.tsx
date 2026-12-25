@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { CalendarDays, Check, Clock3, Inbox, RotateCcw, Trash2 } from 'lucide-react'
 import { Dialog } from './Dialog'
 import type { CategoryOption } from './categories'
-import { addDays, dateKey } from './planner'
-import { expiresAt, type DeletedTask } from './trash'
+import { expiresAt } from './trash'
+import type { DeletedTask } from './domain/model'
+import { addDays, dateKey } from './domain/date'
 
 type Props = {
   items: DeletedTask[]

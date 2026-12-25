@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, Timer, X } from 'lucide-react'
 import { AnchoredDialog } from './Dialog'
 import { blockReleaseClick } from './drag'
-import { dateKey, duration, elapsed, taskMinutes, type ActualTime, type Task } from './planner'
+import { taskMinutes } from './planner'
+import type { ActualTime, Task } from './domain/model'
+import { dateKey, duration, elapsed } from './domain/date'
 
 export type TimeTarget = { task: Task; anchor: HTMLButtonElement }
 type TimeProps = { task: Task; record: (target: TimeTarget) => void }

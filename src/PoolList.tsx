@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronRight, ListCollapse, X } from 'lucide-react'
-import type { Category, CategoryOption } from './categories'
+import type { CategoryOption } from './categories'
 import { AnchoredDialog } from './Dialog'
 import { usePreference } from './preferences'
 import type { stackPool } from './repeats'
+import type { Category } from './domain/model'
 
 type Stack = ReturnType<typeof stackPool>[number]
 type PoolProps = {

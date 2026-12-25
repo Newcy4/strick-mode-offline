@@ -1,6 +1,6 @@
 import { Flag } from 'lucide-react'
 import type { PointerEvent } from 'react'
-import { priorityNames, type Priority } from './planner'
+import { priorityNames, type Priority } from './domain/model'
 
 const options = Object.keys(priorityNames) as Priority[]
 

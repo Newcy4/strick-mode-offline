@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Check, ChevronDown, GripVertical, Link2, Pencil, Pin, Plus, Repeat2, Target, Trash2 } from 'lucide-react'
 import { IconButton } from './GoalIcon'
 import { Dialog } from './Dialog'
-import { cycleNames, goalStats, type Cycle, type Goal, type Planner } from './goals'
-import { successors, weekOf, type Task } from './planner'
+import { goalStats } from './goals'
+import { successors } from './planner'
 import { useDrag } from './drag'
 import { TaskTick, type TimeTarget } from './TaskTime'
 import { inRepeatWeek, occurrence, stackPool } from './repeats'
+import { cycleNames, type Cycle, type Goal, type Planner, type Task } from './domain/model'
+import { weekOf } from './domain/date'
 
 type GoalFormProps = {
   initial?: Goal

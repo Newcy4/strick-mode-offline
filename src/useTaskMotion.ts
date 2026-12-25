@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { Task } from './planner'
+import type { Task } from './domain/model'
 
 // Capture only the affected day. Animate the slots so card hover and tick
 // transitions keep working independently while the list changes order.

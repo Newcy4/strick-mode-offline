@@ -4,9 +4,10 @@ import { DeferralHistory } from './Deferral'
 import { GoalSymbol } from './GoalIcon'
 import { ProgressRing } from './Calendar'
 import { Dialog } from './Dialog'
-import type { Planner } from './goals'
-import { addDays, dayNumber, duration, isOverdue, monthNumber, monthStart, monthTitle, taskMinutes, weekdays, type View } from './planner'
+import { isOverdue, taskMinutes, type View } from './planner'
 import { report, type Group } from './report'
+import type { Planner } from './domain/model'
+import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, weekdays } from './domain/date'
 
 type Report = ReturnType<typeof report>
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Target, X } from 'lucide-react'
 import { Swatches } from './CategorySettings'
-import { emojiPattern, type GoalIcon } from './goals'
+import { emojiPattern } from './goals'
+import type { GoalIcon } from './domain/model'
 
 const sections = {
   常用: '🎯目标 ⭐星星 🔥坚持 🏆奖杯 🚀出发 💡灵感 📚阅读 💪力量 💰存钱 🌱成长 ❤️爱好 ✅完成 🏠家园 🎁奖励 🌈彩虹',

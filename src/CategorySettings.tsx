@@ -1,16 +1,9 @@
 import { useState } from "react";
 import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
-import {
-  categoryOptions,
-  tones,
-  type Category,
-  type CategoryOption,
-  type CustomCategory,
-  type Tone,
-} from "./categories";
-import type { Planner } from "./goals";
+import { categoryOptions, type CategoryOption } from "./categories";
 import { useDrag } from "./drag";
 import { Dialog } from "./Dialog";
+import { tones, type Category, type CustomCategory, type Planner, type Tone } from "./domain/model";
 
 export function Swatches({
   tone,

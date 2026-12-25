@@ -3,11 +3,13 @@ import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Maximize, Minimi
 import type { CategoryOption } from './categories'
 import { DeferButton, type DeferTarget } from './Deferral'
 import type { useDrag } from './drag'
-import { duration, isOverdue, priorityNames, type Task } from './planner'
+import { isOverdue } from './planner'
 import { prioritySurface } from './Priority'
 import { ScheduleButton, type ScheduleProps } from './ScheduleButton'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
-import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step, timelineTime } from './timeline'
+import { type Gesture, layout, minuteAt, planAt, range, slot, step, timelineTime } from './timeline'
+import { priorityNames, type Task } from './domain/model'
+import { clock, dayMinutes, duration, minutesOf } from './domain/date'
 
 type DayProps = ReturnType<typeof useDrag<Task>> & {
   date: string

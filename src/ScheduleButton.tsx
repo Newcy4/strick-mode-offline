@@ -4,14 +4,15 @@ import {
   compareWindows, dayKind, defaultRules, scheduleDay, scheduleRules, validRules, windowError,
   type DayKind, type ScheduleResult, type ScheduleRules, type TimeWindow,
 } from './autoSchedule'
-import type { Category, CategoryOption } from './categories'
+import type { CategoryOption } from './categories'
 import { TimePicker } from './components/TimePicker'
 import { AnchoredDialog } from './Dialog'
 import { useDrag } from './drag'
-import { priorityNames, type Task } from './planner'
 import { usePreference } from './preferences'
 import { PriorityDot } from './Priority'
-import { minutesOf, range } from './timeline'
+import { range } from './timeline'
+import { priorityNames, type Category, type Task } from './domain/model'
+import { minutesOf } from './domain/date'
 
 const kinds = { workday: '工作日', weekend: '休息日' }
 const names = { ...priorityNames, normal: '普通' }

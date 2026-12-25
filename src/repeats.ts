@@ -1,14 +1,6 @@
-import { addDays, weekdays, weekOf, type Task } from './planner'
-import type { Planner } from './goals'
+import type { Planner, Task, WeeklyRule } from './domain/model'
+import { addDays, weekOf, weekdays } from './domain/date'
 
-export type WeeklyRule = {
-  id: string
-  start: string // Mondays, end exclusive. Revisions share the same series ID.
-  end?: string
-  stopOn?: string // First excluded local date, independent of Monday-based revisions.
-  schedule: { count: number } | { days: number[] }
-  template: Pick<Task, 'title' | 'minutes' | 'plannedStart' | 'category' | 'priority' | 'goalId' | 'notes'>
-}
 
 export function description(rule: WeeklyRule) {
   const s = rule.schedule

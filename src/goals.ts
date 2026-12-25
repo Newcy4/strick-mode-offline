@@ -1,32 +1,13 @@
-import { inRepeatWeek, type WeeklyRule } from './repeats'
-import { pruneTrash, type DeletedTask } from './trash'
-import { categoryOptions, tones, type CategoryConfig, type Tone } from './categories'
-import { activeTasks, latestTasks, validPlanRecords, dateKey, examples, expandHistory, priorCards, validPriority, weekOf, type Task } from './planner'
+import { inRepeatWeek } from './repeats'
+import { pruneTrash } from './trash'
+import { categoryOptions } from './categories'
+import { activeTasks, latestTasks, validPlanRecords, examples, expandHistory, priorCards, validPriority } from './planner'
+import { cycleNames, tones, type Goal, type Planner, type Task, type WeeklyRule } from './domain/model'
+import { dateKey, weekOf } from './domain/date'
 
-export const cycleNames = { week: '每周', month: '每月', total: '长期' }
-export type Cycle = keyof typeof cycleNames
 // Accept one emoji, including flags, skin tones and joined sequences.
 export const emojiPattern = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u
 
-export type GoalIcon = { emoji?: string; tone: Tone }
-export type Goal = {
-  icon?: GoalIcon
-  id: string
-  title: string
-  cycle: Cycle
-  target: number
-  // Only manual goals store a value. Task counts are always derived.
-  manual?: { value: number; unit: string }
-  demo?: boolean
-}
-
-export type Planner = CategoryConfig & {
-  tasks: Task[]
-  trash?: DeletedTask[]
-  rules: WeeklyRule[]
-  skipped: string[]
-  goals: Goal[] // The first goal is pinned on the board.
-}
 export const storageKey = 'strick-mode.planner.v3'
 
 export function goalStats(goal: Goal, tasks: Task[], cursor: string) {

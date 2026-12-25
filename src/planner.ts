@@ -1,81 +1,14 @@
-import type { Category } from './categories'
+import { priorityNames, type Category, type PlanRecord, type Task } from './domain/model'
+import { elapsed, weekOf, weekday } from './domain/date'
 
-export type ActualTime = { start: string; end: string; nextDay: boolean }
-export type PlanRecord = { at: number; reason: string }
 export type PlanChange = { kind: 'defer'; date: string; reason: string } | { kind: 'cancel'; reason: string }
 export const reasonLimit = 200
-
-export const priorityNames = { important: '重要', urgent: '紧急', 'important-urgent': '重要且紧急' }
-export type Priority = keyof typeof priorityNames
 
 export function validPriority(value: unknown) {
   return value === undefined || (typeof value === 'string' && Object.hasOwn(priorityNames, value))
 }
 
-export type Task = {
-  id: string
-  title: string
-  category: Category
-  priority?: Priority
-  minutes: number
-  plannedStart?: string
-  actual?: ActualTime
-  date: string // An empty date means the task is in the unscheduled pool.
-  previousId?: string // The preceding, read-only card in this deferral chain.
-  deferral?: PlanRecord // Describes the move from previousId to this card.
-  cancellation?: PlanRecord
-  done: boolean
-  notes: string
-  goalId?: string
-  repeat?: { id: string; week: string; slot: number; adjusted?: boolean }
-  demo?: boolean
-}
 export type View = 'day' | 'week' | 'month'
-export const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-
-const pad = (value: number) => String(value).padStart(2, '0')
-export const dateKey = (date = new Date()) =>
-  [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
-export const localDate = (date: string) => new Date(date + 'T12:00:00')
-export const dayNumber = (date: string) => Number(date.slice(-2))
-export const monthNumber = (date: string) => Number(date.slice(5, 7))
-export const monthTitle = (date: string) => date.slice(0, 4) + '年' + monthNumber(date) + '月'
-export const weekday = (date: string) => (localDate(date).getDay() + 6) % 7
-export function addDays(date: string, days: number) {
-  const value = localDate(date)
-  value.setDate(value.getDate() + days)
-  return dateKey(value)
-}
-export function monthStart(date: string, offset = 0) {
-  const value = localDate(date)
-  value.setMonth(value.getMonth() + offset, 1)
-  return dateKey(value)
-}
-export function weekOf(date: string) {
-  return Array.from({ length: 7 }, (_, i) => addDays(date, i - weekday(date)))
-}
-export function monthOf(date: string) {
-  const first = monthStart(date)
-  const last = addDays(monthStart(date, 1), -1)
-  const days = Math.ceil((weekday(first) + dayNumber(last)) / 7) * 7
-  return Array.from({ length: days }, (_, i) => addDays(first, i - weekday(first)))
-}
-export function duration(minutes: number) {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return [hours && hours + ' 小时', rest && rest + ' 分钟'].filter(Boolean).join(' ')
-}
-
-export const isTime = (s: unknown): s is string => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
-
-// Clock times are local to the scheduled day. Crossing midnight is explicit
-// so that a mistyped end time cannot silently add nearly 24 hours.
-export function elapsed({ start, end, nextDay }: ActualTime) {
-  if (!isTime(start) || !isTime(end) || typeof nextDay !== 'boolean') return 0
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-  const diff = minutes(end) - minutes(start) + (nextDay ? 1440 : 0)
-  return diff > 0 && diff <= 1440 ? diff : 0
-}
 
 export function taskMinutes(task: Task) {
   return (task.done && task.actual && elapsed(task.actual)) || task.minutes

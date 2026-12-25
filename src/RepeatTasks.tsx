@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronRight, Inbox, Plus, Repeat2 } from 'lucide-react'
 import { Dialog } from './Dialog'
-import { weekdays } from './planner'
-import { description, isOpenRule, type WeeklyRule } from './repeats'
-import type { Goal } from './goals'
+import { description, isOpenRule } from './repeats'
+import type { Goal, WeeklyRule } from './domain/model'
+import { weekdays } from './domain/date'
 
 export type RepeatDraft = { previous?: WeeklyRule; goalId?: string }
 export type Pattern = 'once' | 'count' | 'days'

@@ -1,14 +1,5 @@
-import type { Planner } from './goals'
-import type { Task } from './planner'
 import { includesSlot, deleteOnce } from './repeats'
-
-export type DeletedTask = {
-  id: string
-  deletedAt: number
-  task: Task
-  index: number
-  previousDate?: string
-}
+import type { DeletedTask, Planner } from './domain/model'
 
 const retention = 7 * 24 * 60 * 60 * 1000
 export const expiresAt = (item: DeletedTask) => item.deletedAt + retention

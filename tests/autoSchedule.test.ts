@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/autoSchedule'
 import { layout } from '../src/timeline'
 import { categoryOptions } from '../src/categories'
-import { activeTasks, type Task } from '../src/planner'
+import { activeTasks } from '../src/planner'
+import type { Task } from '../src/domain/model'
 
 const date = '2026-12-24' // Thursday
 const at = (time: string) => new Date(date + 'T' + time + ':00')

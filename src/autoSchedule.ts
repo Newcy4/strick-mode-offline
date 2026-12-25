@@ -1,6 +1,7 @@
-import type { Category, CategoryOption } from './categories'
-import { addDays, dateKey, isTime, weekday, type Priority, type Task } from './planner'
-import { clock, dayMinutes, minutesOf, step, timelineTime } from './timeline'
+import type { CategoryOption } from './categories'
+import { step, timelineTime } from './timeline'
+import type { Category, Priority, Task } from './domain/model'
+import { addDays, clock, dateKey, dayMinutes, isTime, minutesOf, weekday } from './domain/date'
 
 export type DayKind = 'workday' | 'weekend'
 export type TimeWindow = { start: string; end: string; categories: Category[] | 'all' }

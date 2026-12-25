@@ -7,12 +7,8 @@ import {
 } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
-import {
-  activeTasks, latestTasks, addDays, canSchedule, dateKey, dayNumber, isOverdue, type ActualTime, type PlanChange,
-  monthNumber, monthOf, monthStart, monthTitle, move, priorCards, priorityNames, successors, weekday, weekdays, weekOf,
-  type Task, type View,
-} from './planner'
-import { categoryOptions, type Category } from './categories'
+import { activeTasks, latestTasks, canSchedule, isOverdue, type PlanChange, move, priorCards, successors, type View } from './planner'
+import { categoryOptions } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
 import { PoolList } from './PoolList'
@@ -20,11 +16,11 @@ import { prioritySurface } from './Priority'
 import { Dialog } from './Dialog'
 import { DeferButton, DeferPopover, DeferralBadge, LockedCard, type DeferTarget } from './Deferral'
 import { GoalPanel } from './GoalPanel'
-import { readPlanner, storageKey, withoutExamples, type Planner } from './goals'
+import { readPlanner, storageKey, withoutExamples } from './goals'
 import { MiniCalendar, Progress } from './Calendar'
 import { Statistics } from './Statistics'
 import { RepeatManager, type RepeatDraft } from './RepeatTasks'
-import { isOpenRule, occurrence, project, revise, scopedPool, stackPool, type WeeklyRule } from './repeats'
+import { isOpenRule, occurrence, project, revise, scopedPool, stackPool } from './repeats'
 import { RecycleBin } from './RecycleBin'
 import { historyAfterEmpty, pruneTrash, recover, recycle } from './trash'
 import { DayView } from './DayView'
@@ -35,6 +31,8 @@ import { ThemePicker, useTheme } from './Theme'
 import { useTaskOrder } from './preferences'
 import { useTaskMotion } from './useTaskMotion'
 import { TaskDuration, TaskTick, TimeButton, TimePopover, timeDescription, type TimeTarget } from './TaskTime'
+import { priorityNames, type ActualTime, type Category, type Planner, type Task, type WeeklyRule } from './domain/model'
+import { addDays, dateKey, dayNumber, monthNumber, monthOf, monthStart, monthTitle, weekOf, weekday, weekdays } from './domain/date'
 import './index.css'
 
 const icons: Partial<Record<Category, typeof Tag>> = { fun: Gamepad2, work: BriefcaseBusiness, study: BookOpen, health: Dumbbell, life: Coffee }

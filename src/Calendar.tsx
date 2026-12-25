@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Target, Plus } from 'lucide-react'
 import { GoalSymbol } from './GoalIcon'
 import { GoalMeter } from './GoalPanel'
-import { goalStats, type Goal } from './goals'
-import { dayNumber, duration, monthNumber, monthOf, monthStart, monthTitle, weekdays, weekOf, type View, type Task } from './planner'
+import { goalStats } from './goals'
+import { type View } from './planner'
+import type { Goal, Task } from './domain/model'
+import { dayNumber, duration, monthNumber, monthOf, monthStart, monthTitle, weekOf, weekdays } from './domain/date'
 
 type CalendarProps = {
   today: string

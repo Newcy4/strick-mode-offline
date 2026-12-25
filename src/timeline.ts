@@ -1,6 +1,6 @@
-import { elapsed, type Task } from './planner'
+import type { Task } from './domain/model'
+import { clock, dayMinutes, elapsed, minutesOf } from './domain/date'
 
-export const dayMinutes = 24 * 60
 export const step = 15
 export type Gesture = { kind: 'move' | 'resize' | 'create'; origin: number }
 type Plan = { plannedStart: string; minutes: number }
@@ -8,15 +8,6 @@ type Plan = { plannedStart: string; minutes: number }
 export function minuteAt(grid: HTMLElement, y: number) {
   const rect = grid.getBoundingClientRect()
   return (y - rect.top) / rect.height * dayMinutes
-}
-
-export function minutesOf(time: string) {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-}
-
-export function clock(minute: number) {
-  const two = (value: number) => String(value).padStart(2, '0')
-  return two(Math.floor(minute / 60)) + ':' + two(minute % 60)
 }
 
 export function range(start: number, minutes: number) {

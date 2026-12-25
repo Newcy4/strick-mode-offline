@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import type { CategoryOption } from './categories'
-import type { Planner } from './goals'
-import { activeTasks, duration, weekday, weekdays, weekOf, type Task } from './planner'
+import { activeTasks } from './planner'
 import { project } from './repeats'
+import type { Planner, Task } from './domain/model'
+import { duration, weekOf, weekday, weekdays } from './domain/date'
 
 function weeklySuggestions(data: Planner, today: string) {
   const week = weekOf(today)

@@ -4,7 +4,9 @@ import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, 
 import { PriorityDot } from './Priority'
 import { AnchoredDialog } from './Dialog'
 import type { CategoryOption } from './categories'
-import { addDays, isOverdue, reasonLimit, type PlanChange, weekday, weekdays, type Task } from './planner'
+import { isOverdue, reasonLimit, type PlanChange } from './planner'
+import type { Task } from './domain/model'
+import { addDays, weekday, weekdays } from './domain/date'
 
 const shortDate = (date: string) => date.slice(5).replace('-', '/')
 const stopLabel = (date: string) => date ? date.slice(2).replaceAll('-', '/') : '任务池'

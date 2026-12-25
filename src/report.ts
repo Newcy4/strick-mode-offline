@@ -1,7 +1,8 @@
-import type { Planner } from './goals'
 import { categoryOptions } from './categories'
-import { latestTasks, dayNumber, monthNumber, monthOf, priorCards, taskMinutes, weekOf, type Task } from './planner'
+import { latestTasks, priorCards, taskMinutes } from './planner'
 import { project } from './repeats'
+import type { Planner, Task } from './domain/model'
+import { dayNumber, monthNumber, monthOf, weekOf } from './domain/date'
 
 const minutes = (tasks: Task[]) => tasks.reduce((sum, t) => sum + taskMinutes(t), 0)
 

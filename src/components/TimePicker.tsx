@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { isTime } from '@/planner'
 import { Picker, type PickerProps } from './Picker'
+import { isTime } from '@/domain/date'
 
 const now = () => new Date().toTimeString().slice(0, 5)
 const pad = (n: number) => String(n).padStart(2, '0')
