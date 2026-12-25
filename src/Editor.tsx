@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { CalendarClock, CalendarDays, Check, Clock3, Copy, Inbox, LockKeyhole, Trash2, Plus, Settings, X } from 'lucide-react'
+import { CalendarClock, CalendarDays, Check, Copy, Inbox, Trash2, Plus, Settings } from 'lucide-react'
 import { DatePicker } from './components/DatePicker'
-import { TimePicker } from './components/TimePicker'
+import { CancellationRecord } from './editor/CancellationRecord'
+import { EstimateFields, RepeatStopField } from './editor/TimeFields'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions, findCategory } from './categories'
 import { CategorySettings } from './CategorySettings'
 import { canSchedule, type PlanChange } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
-import { DeferPopover, DeferralHistory, operationTime } from './Deferral'
+import { DeferPopover, DeferralHistory } from './Deferral'
 import { GoalForm } from './GoalForm'
 import { PatternPicker, type Pattern, type RepeatDraft } from './RepeatTasks'
 import { PriorityPicker } from './Priority'
@@ -67,20 +68,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const history = task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />
   if (task.cancellation) return <Dialog title="编辑任务" close={close}>
     {history}
-    <section className="cancel-record" aria-label="取消记录">
-      <h3>{task.title}</h3>
-      <small>{task.date || '任务池'} · {findCategory(categories, category)?.label}{goal && ' · ' + goal.title}</small>
-      <div>
-        <strong><LockKeyhole />已取消</strong>
-        <time>{operationTime(task.cancellation.at)}</time>
-        <p>原因 · {task.cancellation.reason || '未填写'}</p>
-      </div>
-      {task.notes && <p>{task.notes}</p>}
-      <footer>
-        <small>删除记录后可重新编辑和安排</small>
-        <button className="primary" onClick={restorePlan}><Trash2 />删除取消记录</button>
-      </footer>
-    </section>
+    <CancellationRecord task={task} record={task.cancellation} category={findCategory(categories, category)?.label}
+      goal={goal} restore={restorePlan} />
   </Dialog>
   const planButton = task.id && !repeating && !task.done &&
     <button className="plan-button" type="button" aria-haspopup="dialog" disabled={!canSave}
@@ -154,28 +143,9 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         <button type="button" aria-pressed={start === monday} onClick={() => setStart(monday)}>所选周开始</button>
         <button type="button" aria-pressed={start === addDays(monday, 7)} onClick={() => setStart(addDays(monday, 7))}>下一周开始</button>
       </div>}
-      <div className="planned-start">
-        <label htmlFor="planned-start"><Clock3 />预计开始时间 <small>选填</small></label>
-        <TimePicker id="planned-start" label="预计开始时间" value={task.plannedStart ?? ''}
-          onChange={plannedStart => update({ plannedStart })} />
-        {task.plannedStart && <button type="button" className="icon" aria-label="清除预计开始时间"
-          onClick={() => update({ plannedStart: undefined })}><X /></button>}
-      </div>
-      <div className="field"><strong><Clock3 />预计用时（分钟）</strong>
-        <div className="dates">
-          {[15, 30, 45, 60].map(n => <button key={n} type="button" aria-pressed={task.minutes === n} onClick={() => update({ minutes: n })}>{n}</button>)}
-          <input aria-label="预计用时" type="number" placeholder="不限" min="0" max={limits.plannedMinutes} value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
-        </div>
-      </div>
-      {repeating && <div className="repeat-stop">
-        <div className="planned-start">
-          <label htmlFor="repeat-stop"><CalendarDays />停止重复日期 <small>选填</small></label>
-          <DatePicker id="repeat-stop" label="停止重复日期" value={stopOn} min={minStop} onChange={setStopOn} />
-          {stopOn && <button type="button" className="icon" aria-label="清除停止重复日期" onClick={() => setStopOn('')}><X /></button>}
-        </div>
-        {invalidStop ? <p role="alert">请选择 {minStop} 或之后的日期。</p> :
-          stopOn && <p>{pattern === 'count' ? '当天起不再发放新一周的任务，已发放的保留。' : '从当天起不再生成任务。'}</p>}
-      </div>}
+      <EstimateFields minutes={task.minutes} plannedStart={task.plannedStart} update={update} />
+      {repeating && <RepeatStopField value={stopOn} min={minStop} invalid={invalidStop}
+        byCount={pattern === 'count'} change={setStopOn} />}
       {task.done && !repeating && <div className="editor-actual">
         <ActualTimeFields value={task.actual}
           change={time => update({ actual: time.start || time.end || time.nextDay ? time : undefined })}
