@@ -357,7 +357,9 @@ export function App() {
       <Toolbar {...{ view, setView, cursor, today, navigate, collapsed }}
         openDrawer={() => setDrawer(true)} expand={() => setCollapsed(false)}
         dragging={!!drag} overShortcut={target?.zone === 'pool-shortcut'} add={() => add(cursor)} />
-      {storageError && <p role="alert">无法保存到浏览器，请先在看板设置中导出任务。</p>}
+      {storageError && <p role="alert">{planner.unreadable
+        ? '无法读取本地数据，当前改动不会自动保存。请先在看板设置中导出本地原始数据。'
+        : '无法保存到浏览器，请先在看板设置中导出任务。'}</p>}
       {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
         draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
         openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
@@ -431,7 +433,7 @@ export function App() {
       changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
     {binOpen && <RecycleBin items={stored.trash ?? []} categoryFor={categoryFor} today={today}
       close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
-    {settings && <SettingsDialog {...{ appearance, order, stored, today, restore }}
+    {settings && <SettingsDialog unreadable={planner.unreadable} {...{ appearance, order, stored, today, restore }}
       close={() => setSettings(false)} clearExamples={hasExamples ? () => {
         commit(withoutExamples(projected), '已清除示例数据')
         setSettings(false)

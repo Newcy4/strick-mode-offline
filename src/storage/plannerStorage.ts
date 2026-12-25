@@ -7,14 +7,25 @@ import { pruneTrash } from '../domain/trash'
 
 const storageKey = 'strick-mode.planner.v3'
 
+type PlannerSource = Pick<Storage, 'getItem'>
+
+// Recovery must read the exact same source as startup, even if parsing fails.
+function readSource(storage: PlannerSource) {
+  const stored = storage.getItem(storageKey) ?? storage.getItem('strick-mode.planner.v2')
+  if (stored !== null) return { json: stored, legacy: false } as const
+  return { json: storage.getItem('strick-mode.tasks.v1'), legacy: true } as const
+}
+
+export function rawPlanner(source?: PlannerSource) {
+  return readSource(source ?? localStorage).json
+}
+
 // Keep the original key untouched so the first version can still be opened.
-export function readPlanner(source?: Pick<Storage, 'getItem'>): Planner | null {
+export function readPlanner(source?: PlannerSource): Planner | null {
   try {
-    const storage = source ?? localStorage
-    const stored = storage.getItem(storageKey) ?? storage.getItem('strick-mode.planner.v2')
-    const old = stored === null && storage.getItem('strick-mode.tasks.v1')
-    const data: Planner = stored !== null ? JSON.parse(stored) :
-      withExamples(old ? JSON.parse(old) : examples(dateKey()))
+    const { json, legacy } = readSource(source ?? localStorage)
+    const data: Planner = !legacy ? JSON.parse(json) :
+      withExamples(json ? JSON.parse(json) : examples(dateKey()))
     data.rules ??= []
     data.skipped ??= []
     if (data.customCategories && (!Array.isArray(data.customCategories) ||

@@ -13,4 +13,6 @@
 .backup-warning strong { display: block; margin-bottom: 4px; color: #aa3737; }
 .options h3 { font-size: 14px; margin: 20px 0 8px; }
 .options p { color: #707875; line-height: 1.7; font-size: 13px; margin-bottom: 12px; }
-.options a { margin-right: 8px; color: var(--accent); }
+.options .backup-export { margin-right: 8px; color: var(--accent); }
+.board-recovery.options { max-width: 560px; margin: 12vh auto; gap: 12px; padding: 24px; }
+.options .backup-error { color: #aa3737; }

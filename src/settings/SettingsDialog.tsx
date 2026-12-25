@@ -1,3 +1,4 @@
+import { BackupExport } from './BackupExport'
 import { BackupImport } from './BackupImport'
 import { BoardSwitch } from '../components/BoardSwitch'
 import { Dialog } from '../components/Dialog'
@@ -9,13 +10,14 @@ type Props = {
   appearance: ReturnType<typeof useTheme>
   order: ReturnType<typeof useTaskOrder>
   stored: Planner
+  unreadable: boolean
   today: string
   restore: (data: Planner) => boolean
   clearExamples?: () => void
   close: () => void
 }
 
-export function SettingsDialog({ appearance, order, stored, today, restore, clearExamples, close }: Props) {
+export function SettingsDialog({ appearance, order, stored, unreadable, today, restore, clearExamples, close }: Props) {
   return <Dialog title="看板设置" close={close}>
     <div className="settings-body">
       <ThemePicker {...appearance} />
@@ -30,7 +32,8 @@ export function SettingsDialog({ appearance, order, stored, today, restore, clea
       </div>
       <BackupImport restore={restore} />
       <div className="options">
-        <a href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stored, null, 2))} download={'strick-mode-' + today + '.json'}>导出任务和目标</a>
+        <BackupExport stored={stored} today={today} />
+        {unreadable && <BackupExport today={today} recovery />}
         {clearExamples && <button onClick={clearExamples}>清除示例数据</button>}
         <h3>快捷操作</h3><p>拖动任务可以排序、改期或放回任务池，也可以直接拖到小日历。拖到顶部任一目标上即可关联，任务日期保持不变。</p>
         <p>日视图里，把任务拖到时间轴安排开始时间，拉伸底边调整用时。点空白处或拖出一段时间可新建任务。触屏先长按半秒。</p>

@@ -27,8 +27,8 @@ textarea { display: block; resize: vertical; min-height: 70px; }
 .field strong { display: flex; align-items: center; font-size: 13px; gap: 5px; margin-bottom: 9px; }
 .field svg { width: 15px; }
 .choices,.dates { gap: 7px; }
-.field button,.options button,.options a { height: 35px; padding: 0 11px; border: 1px solid #e0e5e2; font-size: 13px; flex: 1; }
-.field button:hover,.options button:hover,.options a:hover { background: var(--soft); }
+.field button,.options button { height: 35px; padding: 0 11px; border: 1px solid #e0e5e2; font-size: 13px; flex: 1; }
+.field button:hover,.options button:hover { background: var(--soft); }
 .field button[aria-pressed=true] { background: var(--tint,var(--wash)); border-color: var(--dot,var(--outline)); color: var(--color,var(--accent)); }
 .picker-trigger {
   min-width: 0; height: 35px; padding: 0 10px; border: 1px solid #dde3df; font-size: 13px;

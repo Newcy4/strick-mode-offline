@@ -4,7 +4,7 @@ import { commitSnapshot, emptyBin, importSnapshot, plannerState, pruneSnapshot, 
 import { categoryOptions } from '../src/domain/categories'
 import { parseJson, stringList } from '../src/lib/json'
 import { applySchedule, defaultRules, scheduleRules, validRules } from '../src/domain/autoSchedule'
-import { readPlanner, writePlanner } from '../src/storage/plannerStorage'
+import { rawPlanner, readPlanner, writePlanner } from '../src/storage/plannerStorage'
 import { recycle } from '../src/domain/trash'
 import { board, monday, task } from './fixtures'
 
@@ -131,4 +131,17 @@ test('偏好损坏或缺失时回退，排程顺序和有效分类从偏好重�
   equal(rules.categories[0], 'study')
   equal(rules.categories.includes('custom-gone'), false)
   equal(saved.workday[0].start, '18:00')
+})
+
+test('应急导出保留原始文本，损坏的数据不降级、不改写、不生成示例', () => {
+  const storage = memory()
+  equal(rawPlanner(storage), null)
+  storage.values.set(v1, '[]')
+  equal(rawPlanner(storage), '[]')
+  storage.values.set(v2, '  {"tasks":[]}  ')
+  equal(rawPlanner(storage), '  {"tasks":[]}  ')
+  storage.values.set(v3, '{broken')
+  equal(readPlanner(storage), null)
+  equal(rawPlanner(storage), '{broken')
+  deepEqual(storage.writes, [])
 })

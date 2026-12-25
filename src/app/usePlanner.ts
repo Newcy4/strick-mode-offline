@@ -37,7 +37,7 @@ export function usePlanner(onExternal: (data: Planner) => void) {
   }
 
   return {
-    stored, storageError, canUndo: history.length > 0,
+    stored, storageError, unreadable: !canPersist, canUndo: history.length > 0,
     commit: (next: Planner) => setState(current => commitSnapshot(current, next)),
     undo: () => setState(undoSnapshot),
     prune, restore, emptyTrash,
