@@ -1,4 +1,4 @@
-import type { Task } from './planner'
+import { elapsed, type Task } from './planner'
 
 export const dayMinutes = 24 * 60
 export const step = 15
@@ -49,13 +49,22 @@ export function planAt(task: Task, minute: number, gesture?: Gesture): Plan {
   return { plannedStart: clock(slot(minute)), minutes: task.minutes }
 }
 
+// Day view and automatic scheduling must agree on which time is occupied.
+export function timelineTime(task: Task) {
+  if (!task.done) return task.plannedStart ? { start: minutesOf(task.plannedStart), minutes: task.minutes } : undefined
+  if (!task.actual) return
+  const minutes = elapsed(task.actual)
+  if (minutes) return { start: minutesOf(task.actual.start), minutes }
+}
+
 // Lay out each connected group of overlapping intervals independently.
 // Back-to-back tasks can reuse a column as soon as its previous task ends.
 export function layout(tasks: Task[]) {
   const events = tasks.flatMap(task => {
-    if (!task.plannedStart) return []
-    const start = minutesOf(task.plannedStart)
-    return [{ task, start, end: start + Math.max(step, task.minutes), column: 0, columns: 1 }]
+    const time = timelineTime(task)
+    if (!time) return []
+    const height = task.done ? time.minutes : Math.max(step, time.minutes)
+    return [{ task, ...time, end: time.start + height, column: 0, columns: 1 }]
   }).sort((a, b) => a.start - b.start || b.end - a.end)
   let group = 0
   let end = 0

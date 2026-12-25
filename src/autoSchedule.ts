@@ -1,6 +1,6 @@
 import type { Category, CategoryOption } from './categories'
 import { addDays, dateKey, isTime, weekday, type Priority, type Task } from './planner'
-import { clock, dayMinutes, minutesOf, step } from './timeline'
+import { clock, dayMinutes, minutesOf, step, timelineTime } from './timeline'
 
 export type DayKind = 'workday' | 'weekend'
 export type TimeWindow = { start: string; end: string; categories: Category[] | 'all' }
@@ -115,9 +115,11 @@ export function scheduleDay(active: Task[], date: string, filter: Category | 'al
   const yesterday = addDays(date, -1)
   const original = new Map<Task, Interval>()
   for (const task of active) {
-    if (!task.plannedStart || (task.date !== date && task.date !== yesterday)) continue
-    const start = minutesOf(task.plannedStart) - (task.date === yesterday ? dayMinutes : 0)
-    const end = start + (task.minutes || step)
+    if (task.date !== date && task.date !== yesterday) continue
+    const time = timelineTime(task)
+    if (!time) continue
+    const start = time.start - (task.date === yesterday ? dayMinutes : 0)
+    const end = start + (time.minutes || step)
     if (end > 0) original.set(task, { start, end })
   }
 

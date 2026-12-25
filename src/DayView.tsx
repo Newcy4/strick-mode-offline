@@ -7,7 +7,7 @@ import { duration, isOverdue, priorityNames, type Task } from './planner'
 import { prioritySurface } from './Priority'
 import { ScheduleButton, type ScheduleProps } from './ScheduleButton'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
-import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step } from './timeline'
+import { clock, dayMinutes, type Gesture, layout, minuteAt, minutesOf, planAt, range, slot, step, timelineTime } from './timeline'
 
 type DayProps = ReturnType<typeof useDrag<Task>> & {
   date: string
@@ -35,7 +35,7 @@ function nowMinute() {
 }
 
 function blockStyle(start: number, minutes: number) {
-  const height = Math.min(Math.max(step, minutes), dayMinutes - start)
+  const height = Math.min(minutes, dayMinutes - start)
   return { top: position(start), height: position(height) }
 }
 
@@ -43,6 +43,7 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
   start, drag, overUntimed, blocked }: DayProps) {
   const scroll = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
+  const lockedPress = useRef<{ x: number; y: number } | null>(null)
   const focusMinute = useRef<number | undefined>(undefined)
   const [zoom, setZoom] = useState<number | 'fit'>(100)
   const [fitHour, setFitHour] = useState(0)
@@ -57,9 +58,10 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
   const [now, setNow] = useState(nowMinute)
   const [hover, setHover] = useState<number>()
   const current = date === today
-  const waiting = tasks.filter(t => !t.plannedStart || t.cancellation || nextById.has(t.id))
+  const waiting = tasks.filter(t => !timelineTime(t) || t.cancellation || nextById.has(t.id))
   const events = layout(tasks.filter(t => !t.cancellation && !nextById.has(t.id)))
-  const total = events.reduce((sum, e) => sum + e.task.minutes, 0)
+  const planned = events.reduce((sum, e) => sum + (e.task.done ? 0 : e.minutes), 0)
+  const actual = events.reduce((sum, e) => sum + (e.task.done ? e.minutes : 0), 0)
   const preview = drag && !blocked && drag.target?.minute !== undefined
     ? planAt(drag.task, drag.target.minute, drag.gesture) : undefined
   const from = preview && minutesOf(preview.plannedStart)
@@ -144,7 +146,15 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
     }
   }
 
-  return <section className="daily" aria-label="日视图">
+  return <section className="daily" aria-label="日视图"
+    onPointerDownCapture={e => {
+      lockedPress.current = (e.target as Element).closest('article.done') ? { x: e.clientX, y: e.clientY } : null
+    }}
+    onClickCapture={e => {
+      // Releasing a locked card over empty grid space can generate a click on the grid.
+      const press = lockedPress.current
+      if (press && e.detail && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) e.stopPropagation()
+    }}>
     <div className="day-rack" data-zone="untimed" data-date={date} data-over={overUntimed || undefined}>
       <strong><Clock3 />待定时间</strong>
       <div className="day-chips" data-scroll>
@@ -156,10 +166,10 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
           if (next) return <span className="day-locked" key={task.id}>
             <LockKeyhole />{task.title} · 已推迟至 {next.date || '任务池'}
           </span>
-          return <article key={task.id} {...appearance(task)} {...prioritySurface(task.priority)} onPointerDown={e => start(e, task)}>
-            <GripVertical />
+          return <article key={task.id} {...appearance(task)} {...prioritySurface(task.priority)} onPointerDown={task.done ? undefined : e => start(e, task)}>
+            {!task.done && <GripVertical />}
             <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
-            {!!task.minutes && <small>{task.minutes} 分</small>}
+            {task.done ? <small>待补记</small> : !!task.minutes && <small>{task.minutes} 分</small>}
             {actions(task)}
           </article>
         })}
@@ -171,7 +181,8 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
       {preview && from !== undefined ? <>
         <strong>{range(from, preview.minutes)}</strong><span>{duration(preview.minutes)}</span>
       </> : <>
-        <strong>已排 {events.length} 项</strong>{!!total && <span>预计 {duration(total)}</span>}
+        <strong>已排 {events.length} 项</strong>
+        {!!(planned || actual) && <span>{[planned && '预计 ' + duration(planned), actual && '实际 ' + duration(actual)].filter(Boolean).join(' · ')}</span>}
         {!events.length && <span>拖入任务或点空白处新建</span>}
         <ScheduleButton key={date} date={date} {...schedule} apply={applySchedule} />
         {current && <button onClick={() => reveal(now, true)}><Crosshair />现在</button>}
@@ -199,22 +210,22 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
               <time>{clock(minute)}</time>}
           </div>)}
           <div className="day-events">
-            {events.map(({ task, start: minute, column, columns }) => <article key={task.id} {...appearance(task)}
-              style={{ ...blockStyle(minute, task.minutes), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
-              onPointerDown={e => begin(e, task, 'move')}>
+            {events.map(({ task, start: minute, end, minutes, column, columns }) => <article key={task.id} {...appearance(task)}
+              style={{ ...blockStyle(minute, end - minute), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
+              onPointerDown={task.done ? undefined : e => begin(e, task, 'move')}>
               <div className="day-event" {...prioritySurface(task.priority)}>
                 <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
-                <time>{range(minute, task.minutes)}</time>
+                <time>{task.done && '实际 '}{range(minute, minutes)}</time>
                 <small>{categoryFor(task.category).label}</small>
                 {actions(task)}
-                <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
-                  onPointerDown={e => begin(e, task, 'resize')} onClick={e => e.stopPropagation()} />
+                {!task.done && <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
+                  onPointerDown={e => begin(e, task, 'resize')} onClick={e => e.stopPropagation()} />}
               </div>
             </article>)}
           </div>
           {showNow && <div className="day-now" style={{ top: position(now) }}>{showNowLabel && <time>{clock(now)}</time>}</div>}
           {preview && from !== undefined && drag && <div className={'day-preview ' + categoryFor(drag.task.category).tone}
-            data-priority={drag.task.priority} style={blockStyle(from, preview.minutes)}>
+            data-priority={drag.task.priority} style={blockStyle(from, Math.max(step, preview.minutes))}>
             <strong>{drag.task.title || '新建任务'}</strong>
             <span>{range(from, preview.minutes)}</span>
           </div>}

@@ -7,6 +7,8 @@
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .daily article { cursor: grab; }
+.daily article.done { cursor: pointer; }
+.day-events article.done { padding-block: 0; }
 .day-name {
   display: block; text-overflow: ellipsis; overflow: hidden; text-align: left;
   line-height: 1.35; font-weight: 600; cursor: inherit; min-width: 0;

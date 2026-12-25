@@ -1,6 +1,7 @@
 import { deepEqual, equal } from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/autoSchedule'
+import { layout } from '../src/timeline'
 import { categoryOptions } from '../src/categories'
 import { activeTasks, type Task } from '../src/planner'
 
@@ -56,7 +57,7 @@ test('首次预留五分钟，之后向上对齐十分钟，放不下才允许�
 
 test('筛选只影响待排项，避开隐藏和已完成的占用，跳过历史、取消及无时长任务', () => {
   const tasks = [
-    task('hidden', { category: 'fun', plannedStart: '09:00', minutes: 25, done: true }),
+    task('hidden', { category: 'fun', plannedStart: '09:00', minutes: 25, done: true, actual: { start: '09:00', end: '09:25', nextDay: false } }),
     task('busy', { plannedStart: '09:15', minutes: 18 }),
     task('old'), task('new', { previousId: 'old', date: '2026-12-25' }),
     task('cancel', { cancellation: { at: 1, reason: '' } }),
@@ -132,7 +133,7 @@ test('已有设置默认仅处理待定任务，关闭开关后连同上午未�
 
 test('重排避开已完成、筛选外和无预计用时的任务，不修改开始时间未变的任务', () => {
   const tasks = [
-    task('完成', { plannedStart: '14:00', done: true }),
+    task('完成', { plannedStart: '10:00', done: true, actual: { start: '14:00', end: '14:30', nextDay: false } }),
     task('其他分类', { plannedStart: '14:30', category: 'study' }),
     task('未估时', { plannedStart: '15:00', minutes: 0 }),
     task('原时间合适', { plannedStart: '15:20' }),
@@ -172,4 +173,26 @@ test('保留原位可能引起连续冲突，最终不会挤占任何原位，�
   const unchanged = scheduleDay([task('已排', { plannedStart: '14:00' })], date, 'all', rules, at('13:00'))
   equal(unchanged.starts.size, 0)
   equal(unchanged.unchanged, 1)
+})
+
+test('已完成任务只按实录上轴，未完成按计划，补记前不占用计划时段', () => {
+  const actual = { start: '10:05', end: '10:13', nextDay: false }
+  const tasks = [
+    task('已完成', { done: true, plannedStart: '09:00', actual }),
+    task('无计划', { done: true, actual: { ...actual, start: '10:13', end: '10:30' } }),
+    task('待补记', { done: true, plannedStart: '09:30' }),
+    task('未完成', { plannedStart: '11:00', actual }),
+  ]
+  deepEqual(layout(tasks).map(e => [e.task.id, e.start, e.minutes, e.columns]), [
+    ['已完成', 605, 8, 1], ['无计划', 613, 17, 1], ['未完成', 660, 30, 1],
+  ])
+  const result = scheduleDay([...tasks, task('a', { minutes: 60 }), task('b')], date, 'all', defaultRules, at('08:00'))
+  deepEqual([...result.starts], [['a', '09:00'], ['b', '10:30']])
+})
+
+test('实际跨午夜的任务占用次日开头', () => {
+  const night = task('跨夜', { done: true, date: '2026-12-23', actual: { start: '23:50', end: '00:23', nextDay: true } })
+  equal(layout([night])[0].minutes, 33)
+  const rules = { ...defaultRules, workday: [{ start: '00:00', end: '01:00', categories: 'all' as const }] }
+  equal(scheduleDay([night, task('a')], date, 'all', rules, new Date('2026-12-23T22:00:00')).starts.get('a'), '00:30')
 })
