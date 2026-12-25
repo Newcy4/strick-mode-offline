@@ -1,5 +1,10 @@
+@container week (width < 900px) { .week-board { --days: 6; } }
+@container week (width < 815px) { .week-board { --days: 5; } }
+@container week (width < 700px) { .week-board { --days: 4; } }
+@container week (width < 560px) { .week-board { --days: 3; } }
+@container week (width < 420px) { .week-board { --days: 2; } }
 @media (max-width: 1340px) {
-  .week-board { gap: 7px; min-width: 858px; }
+  .week-board { --gap: 7px; }
   .week-board .day-cell { padding-inline: 6px; }
   .card.day { padding: 10px 9px; }
   .day-date { gap: 5px; }
@@ -25,7 +30,8 @@
   .toolbar { gap: 8px; }
   .today-button { margin-left: 0; }
   h1 { font-size: 20px; }
-  .week-board { min-width: 1036px; }
+  .filters { gap: 3px; }
+  .filters button { padding-inline: 6px; gap: 5px; }
   .month-board .day-cell { padding-inline: 3px; }
   .card.month { gap: 4px; padding-inline: 4px; }
 }
@@ -44,7 +50,7 @@
   .filters { min-height: 54px; gap: 2px; }
   .filters button { font-size: 12px; padding: 0 7px; gap: 4px; }
   .filters i { width: 6px; height: 6px; }
-  .week-board { min-width: max(1050px,310%); gap: 8px; }
+  .week-board { --gap: 8px; }
   .week-board .day-cell { padding: 0 8px; }
   .card.day { padding: 12px; }
   .month-board .day-cell { min-height: 75px; padding: 2px; }

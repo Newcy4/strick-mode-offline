@@ -115,26 +115,37 @@ export function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  function revealDay(date: string, inline: 'nearest' | 'start') {
+    const container = board.current
+    if (!container || container.scrollWidth <= container.clientWidth) return
+    const day = container.querySelector<HTMLElement>('[data-date="' + date + '"]')
+    day?.scrollIntoView({ block: 'nearest', inline })
+  }
   function navigate(date: string) {
     setCursor(date)
     setDrawer(false)
     // Keep adjacent columns stationary when picking a different day in the visible week.
     if (split && date !== cursor && week.includes(date)) {
-      const day = board.current?.querySelector<HTMLElement>('[data-date="' + date + '"]')
-      day?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      return
+      return revealDay(date, 'nearest')
     }
     board.current?.scrollTo(0, 0)
-    requestAnimationFrame(() => {
-      const container = board.current
-      if (!container || !weekly) return
-      const day = container.querySelector<HTMLElement>('[data-date="' + date + '"]')
-      if (day && container.scrollWidth > container.clientWidth) {
-        container.scrollLeft += day.getBoundingClientRect().left - container.getBoundingClientRect().left
-      }
-    })
+    if (weekly) requestAnimationFrame(() => revealDay(date, 'start'))
   }
   useEffect(() => { if (weekly) navigate(cursor) }, [view])
+  useEffect(() => {
+    const container = board.current
+    if (!weekly || !container) return
+    // The number of visible columns can change again after leaving split view.
+    // Ignore height changes, including the weekly summary animation.
+    let width = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === container.clientWidth) return
+      width = container.clientWidth
+      revealDay(cursor, 'start')
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [weekly, cursor])
   useEffect(() => { if (!drawerMode) setDrawer(false) }, [drawerMode])
   function commit(next: Planner, text: string) {
     planner.commit(next)

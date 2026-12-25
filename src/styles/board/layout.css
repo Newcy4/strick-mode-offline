@@ -21,8 +21,17 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 
 .board-panes { display: flex; flex: 1; min-height: 0; }
 .board-scroll { flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .week-board,.month-board { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-height: 100%; }
-.week-board { gap: clamp(8px,.8vw,16px); min-width: 924px; }
-.week-board .day-cell { position: relative; isolation: isolate; background: #f6f7f7; border-radius: 13px; padding: 0 8px 10px; }
+.board-scroll:has(.week-board) { container: week / inline-size; scroll-snap-type: x mandatory; }
+.dragging .board-scroll:has(.week-board) { scroll-snap-type: none; }
+.week-board {
+  --days: 7; --gap: clamp(8px,.8vw,16px); gap: var(--gap);
+  /* Each visible group fills the pane, including the gaps between days. */
+  width: calc((100% + var(--gap)) * 7 / var(--days) - var(--gap));
+}
+.week-board .day-cell {
+  scroll-snap-align: none start; position: relative; isolation: isolate;
+  background: #f6f7f7; border-radius: 13px; padding: 0 8px 10px;
+}
 .week-board .day-cell.today { background: var(--pale); box-shadow: inset 0 0 0 1px var(--active-border); }
 .past-day-shade {
   position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;

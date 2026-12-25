@@ -1,32 +1,15 @@
-.split { --week-min: 770px; --pane-gap: 16px; gap: var(--pane-gap); }
-/* Reserve space for seven columns before growing the timeline. On smaller
-   tablets the week scrolls horizontally without moving the day. */
-.split .daily { flex: 0 0 clamp(350px, 100% - var(--week-min) - var(--pane-gap), 38%); }
-.split .board-scroll { container: week / inline-size; }
-.split .week-board { min-width: var(--week-min); }
+.split { gap: 16px; }
+.split .daily { flex: 0 0 38%; }
+.split .week-board { --gap: 12px; }
+@container week (width < 1260px) { .split .week-board { --days: 6; } }
+@container week (width < 1080px) { .split .week-board { --days: 5; } }
+@container week (width < 900px) { .split .week-board { --days: 4; } }
+@container week (width < 720px) { .split .week-board { --days: 3; } }
 .split .day-date[aria-pressed=true] { color: var(--accent); font-weight: 650; }
 .split .day-cell:has([aria-pressed=true].day-date):not([data-over]) {
   outline: 1.5px solid var(--accent); outline-offset: -1.5px;
 }
 .split .day-cell:has([aria-pressed=true].day-date) .past-day-shade { opacity: .25; }
-@container week (max-width: 960px) {
-  .week-board { gap: 6px; }
-  .week-board .day-cell { padding-inline: 5px; }
-  .day-cell header { padding-left: 2px; height: 48px; }
-  .day-date { gap: 3px; font-size: 13px; }
-  .day-date b { font-size: 15px; }
-  .day-cell .plus { width: 21px; }
-  .card.day { padding: 10px 7px; gap: 8px 3px; }
-  .day .card-title { font-size: 13px; }
-  .day .tick::before { inset: -8px; }
-  .day-cell .day>.priority-dot { right: 7px; bottom: 12px; }
-}
-@container week (max-width: 860px) {
-  .day:has(.card-marks) .duration>svg { display: none; }
-  .day .tag:has(.time-button,.defer-button) { font-size: 11px; gap: 2px; margin-right: 4px; }
-  .day .tag:has(.time-button,.defer-button)>svg { display: none; }
-  .day .defer-button { min-width: 22px; padding-inline: 4px; }
-}
 @media (min-width: 1024px) and (max-width: 1340px) {
   .toolbar { gap: 10px; }
   .toolbar .view-switch button { padding-inline: 9px; }
