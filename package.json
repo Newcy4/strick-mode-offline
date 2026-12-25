@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.15.0",
   "scripts": {
-    "test": "tsc tests/run.ts --outDir node_modules/.cache/tests --module commonjs --target ES2022 --strict --skipLibCheck && node node_modules/.cache/tests/tests/run.js",
+    "test": "tsc -p tests && node node_modules/.cache/tests/tests/run.js",
     "test:schedule": "tsc tests/autoSchedule.test.ts --outDir node_modules/.cache/schedule --module commonjs --target ES2022 --strict --skipLibCheck && node node_modules/.cache/schedule/tests/autoSchedule.test.js",
     "dev": "vite --host 127.0.0.1 --port 5180 --strictPort",
     "build": "tsc --noEmit && vite build",

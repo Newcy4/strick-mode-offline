@@ -10,6 +10,13 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
+      // Cache the React runtime across app updates. Keep all board views
+      // available at startup so a new panel never needs a network round trip.
+      output: {
+        codeSplitting: {
+          groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
       onwarn(warning, warn) {
         // Radix and Lucide mark client modules for RSC. This app runs entirely in the browser.
         if (warning.code === "MODULE_LEVEL_DIRECTIVE" && warning.message.includes('"use client" in "node_modules/')) return;
