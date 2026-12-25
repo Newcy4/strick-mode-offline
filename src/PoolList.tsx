@@ -13,16 +13,14 @@ type PoolProps = {
   line: (before?: string) => ReactNode
 }
 
-function PoolGroup({ category, stacks, renderCard, line }: Pick<PoolProps, 'renderCard' | 'line'> & {
+function PoolGroup({ category, stacks, renderCard }: Pick<PoolProps, 'renderCard'> & {
   category: CategoryOption
   stacks: Stack[]
 }) {
   const [open, setOpen] = useState(false)
-  const first = stacks[0].task.id
   return <div className="slot pool-group">
-    {!open && line(first)}
     <button className={'pool-summary ' + category.tone} aria-expanded={open}
-      data-sort-id={open ? undefined : first} onClick={() => setOpen(!open)}>
+      onClick={() => setOpen(!open)}>
       <ChevronRight /><i />{category.label}<span className="count">{stacks.length}</span>
     </button>
     {open && stacks.map(renderCard)}
@@ -39,8 +37,10 @@ export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
   const saved = new Set<string>(JSON.parse(value))
   const folded = new Map(categories.filter(c => saved.has(c.id)).map(c => [c.id, c]))
   const groups = new Map<Category, Stack[]>()
+  const individual: Stack[] = []
   for (const stack of pool) {
     const id = stack.task.category
+    if (!folded.has(id)) individual.push(stack)
     const group = groups.get(id)
     if (group) group.push(stack)
     else groups.set(id, [stack])
@@ -49,15 +49,12 @@ export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
 
   return <>
     <div className="pool-list" data-scroll>
-      {pool.map(stack => {
-        const category = folded.get(stack.task.category)
-        if (!category) return renderCard(stack)
-        // Replace the first card in place. Folding never changes the saved task order.
-        const stacks = groups.get(category.id)!
-        return stacks[0] === stack && <PoolGroup key={'group-' + category.id} category={category}
-          stacks={stacks} renderCard={renderCard} line={line} />
-      })}
+      {individual.map(renderCard)}
       {line()}
+      {Array.from(groups, ([id, stacks]) => {
+        const category = folded.get(id)
+        return category && <PoolGroup key={id} category={category} stacks={stacks} renderCard={renderCard} />
+      })}
       {!pool.length && <p className="empty">把暂未安排的任务放在这里</p>}
     </div>
     <button className="pool-fold-entry" aria-haspopup="dialog" onClick={e => {
