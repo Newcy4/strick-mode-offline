@@ -2,6 +2,7 @@ import type { PointerEvent } from 'react'
 import { BookOpen, BriefcaseBusiness, Coffee, Dumbbell, Gamepad2, GripVertical, LockKeyhole, Repeat2, Tag } from 'lucide-react'
 import type { CategoryOption } from '../domain/categories'
 import { DeferButton, DeferralBadge, LockedCard, type DeferTarget } from '../tasks/Deferral'
+import { paddedMonthDay } from '../domain/date'
 import { priorityNames, type Category, type Goal, type Task } from '../domain/model'
 import { GoalSymbol } from '../goals/GoalIcon'
 import { NotePreview } from '../tasks/NotePreview'
@@ -72,7 +73,7 @@ export function TaskCard({
         {hasNote && <NotePreview notes={t.notes} />}
       </div>}
     </div>}
-    {inPool && t.repeat && !t.previousId && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : week[0].slice(5).replace('-', '/') + ' 起'}待排 {copies} 次</span>}
+    {inPool && t.repeat && !t.previousId && <span className="pool-repeat"><Repeat2 />{week.includes(today) ? '本周' : paddedMonthDay(week[0]) + ' 起'}待排 {copies} 次</span>}
     {t.previousId && <DeferralBadge stops={stops(t)} />}
     {priority && <span className="priority-dot" title={priority} aria-hidden="true" />}
     {!inPool && <TaskTick task={t} toggle={toggle} record={record} />}

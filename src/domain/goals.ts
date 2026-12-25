@@ -2,7 +2,7 @@ import { replaceReferences } from './references'
 import { inRepeatWeek, occurrence } from './repeats'
 import { activeTasks } from './planner'
 import type { Goal, GoalIcon, Planner, Task } from './model'
-import { weekOf } from './date'
+import { paddedMonthDay, weekOf } from './date'
 
 // Accept one emoji, including flags, skin tones and joined sequences.
 export const emojiPattern = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u
@@ -15,7 +15,7 @@ export function goalStats(goal: Goal, tasks: Task[], cursor: string) {
   const value = goal.manual?.value ?? linked.filter(t => t.date && t.done).length
   const percent = Math.min(100, value / goal.target * 100)
   const unit = goal.manual?.unit ?? '项'
-  const period = goal.cycle === 'week' ? week[0].slice(5).replace('-', '/') + ' – ' + week[6].slice(5).replace('-', '/')
+  const period = goal.cycle === 'week' ? paddedMonthDay(week[0]) + ' – ' + paddedMonthDay(week[6])
     : goal.cycle === 'month' ? cursor.slice(0, 7).replace('-', '/') : '全部时间'
   return { linked, value, unit, percent, period }
 }

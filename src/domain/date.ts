@@ -8,6 +8,8 @@ export const dateKey = (date = new Date()) =>
 export const localDate = (date: string) => new Date(date + 'T12:00:00')
 export const dayNumber = (date: string) => Number(date.slice(-2))
 export const monthNumber = (date: string) => Number(date.slice(5, 7))
+export const monthDay = (date: string) => monthNumber(date) + '/' + dayNumber(date)
+export const paddedMonthDay = (date: string) => date.slice(5).replace('-', '/')
 export const monthTitle = (date: string) => date.slice(0, 4) + '年' + monthNumber(date) + '月'
 export const weekday = (date: string) => (localDate(date).getDay() + 6) % 7
 export function addDays(date: string, days: number) {

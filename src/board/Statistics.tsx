@@ -9,7 +9,7 @@ import { isOverdue, taskMinutes, type View } from '../domain/planner'
 import { findCategory } from '../domain/categories'
 import { report, type Group } from '../domain/report'
 import type { Planner } from '../domain/model'
-import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, weekdays } from '../domain/date'
+import { addDays, dayNumber, duration, monthDay, monthStart, monthTitle, weekdays } from '../domain/date'
 
 type Report = ReturnType<typeof report>
 
@@ -22,7 +22,6 @@ type Props = {
   openDay: (date: string) => void
 }
 
-const shortDate = (date: string) => monthNumber(date) + '/' + dayNumber(date)
 const compactTime = (value: number) => duration(value).replaceAll(' ', '')
 const variance = (minutes: number) => minutes === 0 ? '与预计一致' :
   (minutes > 0 ? '多用 ' : '少用 ') + compactTime(Math.abs(minutes))
@@ -37,7 +36,7 @@ function DailyChart({ items, select, today }: ChartProps & { today: string }) {
   return <section className="stat-chart">
     <div className="stat-heading">
       <h3>每日进度</h3>
-      {active ? <span>{shortDate(active.id)}　已完成 {active.done} / {active.total} 项</span> :
+      {active ? <span>{monthDay(active.id)}　已完成 {active.done} / {active.total} 项</span> :
         <span className="stat-legend"><i />已完成<i />待完成</span>}
     </div>
     <div className={'stat-days' + (weekly ? '' : ' stat-month')}>
@@ -132,8 +131,8 @@ function DeferralSummary({ deferrals, categories, today }: Pick<Report, 'deferra
       return <div key={task.id}>
         <button className={'stat-deferred ' + category?.tone} aria-expanded={open} onClick={() => setExpanded(open ? '' : task.id)}>
           <strong title={task.title}><i title={category?.label} />{task.title}</strong>
-          <span className="stat-route">{shortDate(from)}<ArrowRight />
-            {!task.date ? '任务池' : crossYear ? task.date.slice(2).replaceAll('-', '/') : shortDate(task.date)}</span>
+          <span className="stat-route">{monthDay(from)}<ArrowRight />
+            {!task.date ? '任务池' : crossYear ? task.date.slice(2).replaceAll('-', '/') : monthDay(task.date)}</span>
           <b>{count} 次</b>
           <span className={task.done ? 'finished' : ''}>{status}</span><ChevronDown />
         </button>
@@ -162,7 +161,7 @@ function TaskBreakdown({ item, categories, close, openDay, mode }: {
       </div> : <p className="stat-subtitle">已完成 {item.total} 项 · {mode === 'compare'
         ? '仅含同时记录预计和实际用时的任务' : compactTime(item.minutes) || '未估时'}</p>}
       {shown.map(t => <button key={t.id} className={findCategory(categories, t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
-        <span>{shortDate(t.date)}</span>
+        <span>{monthDay(t.date)}</span>
         <i aria-label={t.done ? '已完成' : '待完成'}>{t.done && <Check />}</i>
         <strong>{t.title}</strong>
         {mode === 'compare' ? <span className="stat-difference">{variance(taskMinutes(t) - t.minutes)}
@@ -186,7 +185,7 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
   const category = byCategory.find(g => g.id === selected)
   const current = category ?? [all, ...days, ...byGoal, comparison].find(g => g.id === selected)
   const shift = (step: number) => setDate(weekly ? addDays(date, 7 * step) : monthStart(date, step))
-  const range = weekly ? dates[0].slice(0, 4) + '年 ' + shortDate(dates[0]) + ' – ' + shortDate(dates[6]) : monthTitle(date)
+  const range = weekly ? dates[0].slice(0, 4) + '年 ' + monthDay(dates[0]) + ' – ' + monthDay(dates[6]) : monthTitle(date)
 
   return <>
     <Dialog className="statistics-dialog" title="统计面板" close={close} action={

@@ -1,15 +1,15 @@
-import { tones, type Tone } from "../domain/model";
+import { tones, type Tone } from '../domain/model'
 
 export function Swatches({
   tone,
   change,
 }: {
-  tone: Tone;
-  change: (tone: Tone) => void;
+  tone: Tone
+  change: (tone: Tone) => void
 }) {
   return (
     <div className="swatches">
-      {(Object.keys(tones) as Tone[]).map((t) => (
+      {(Object.keys(tones) as Tone[]).map(t => (
         <button
           type="button"
           key={t}
@@ -21,5 +21,5 @@ export function Swatches({
         />
       ))}
     </div>
-  );
+  )
 }

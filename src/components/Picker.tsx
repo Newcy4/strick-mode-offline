@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { CalendarDays, Clock3 } from 'lucide-react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
 export type PickerProps = {
   id?: string

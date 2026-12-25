@@ -1,6 +1,6 @@
 import { zhCN } from 'react-day-picker/locale'
-import { Calendar } from '@/components/ui/calendar'
-import { dateKey, localDate } from '@/domain/date'
+import { Calendar } from './ui/calendar'
+import { dateKey, localDate } from '../domain/date'
 
 type Props = { value: string; min: string; select: (value: string) => void }
 

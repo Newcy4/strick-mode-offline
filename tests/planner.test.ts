@@ -10,7 +10,7 @@ import { report } from '../src/domain/report'
 import { layout, planAt, range, timelineTime } from '../src/domain/timeline'
 import { expiresAt, historyAfterEmpty, pruneTrash, recover, recycle } from '../src/domain/trash'
 import type { Planner, WeeklyRule } from '../src/domain/model'
-import { addDays, clock, elapsed, minutesOf, monthOf, weekOf } from '../src/domain/date'
+import { addDays, clock, elapsed, minutesOf, monthDay, monthOf, paddedMonthDay, weekOf } from '../src/domain/date'
 import { board, monday, rule, task } from './fixtures'
 
 const week = weekOf(monday)
@@ -217,4 +217,9 @@ test('删除推迟尾项后前序已改期，恢复为独立任务，不覆盖�
   equal(restored.task.previousId, undefined)
   equal(restored.task.deferral, undefined)
   notEqual(restored.task.id, 'a')
+})
+
+test('统计展示短日期，任务、目标和排程展示补零日期', () => {
+  equal(monthDay('2027-03-05'), '3/5')
+  equal(paddedMonthDay('2027-03-05'), '03/05')
 })

@@ -4,7 +4,7 @@ import { Dialog } from '../components/Dialog'
 import type { CategoryOption } from '../domain/categories'
 import { expiresAt } from '../domain/trash'
 import type { Category, DeletedTask } from '../domain/model'
-import { addDays, dateKey } from '../domain/date'
+import { addDays, dateKey, paddedMonthDay } from '../domain/date'
 
 type Props = {
   items: DeletedTask[]
@@ -18,7 +18,7 @@ type Props = {
 function stamp(ms: number, today: string) {
   const date = new Date(ms)
   const day = dateKey(date)
-  const label = day === today ? '今天' : day === addDays(today, -1) ? '昨天' : day.slice(5).replace('-', '/')
+  const label = day === today ? '今天' : day === addDays(today, -1) ? '昨天' : paddedMonthDay(day)
   return label + ' ' + date.toTimeString().slice(0, 5)
 }
 

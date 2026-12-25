@@ -13,7 +13,7 @@ import { useJsonPreference } from '../storage/preferences'
 import { PriorityDot } from '../tasks/Priority'
 import { range } from '../domain/timeline'
 import { priorityNames, type Category, type Task } from '../domain/model'
-import { minutesOf } from '../domain/date'
+import { minutesOf, paddedMonthDay } from '../domain/date'
 
 const kinds = { workday: '工作日', weekend: '休息日' }
 const names = { ...priorityNames, normal: '普通' }
@@ -207,7 +207,7 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
       </div>
       <div className="schedule-body" data-scroll>
         <div className="schedule-status">
-          <span>{date.slice(5).replace('-', '/')} · {kinds[kind]} · {scope}</span>
+          <span>{paddedMonthDay(date)} · {kinds[kind]} · {scope}</span>
           {rows.length > 0 ? <details>
             <summary>可安排 {rows.length} 项
               {preview.remaining > 0 && '，' + preview.remaining + ' 项待定'}

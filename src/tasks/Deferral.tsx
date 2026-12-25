@@ -7,9 +7,8 @@ import { AnchoredDialog } from '../components/Dialog'
 import { findCategory, type CategoryOption } from '../domain/categories'
 import { isOverdue, reasonLimit, type PlanChange } from '../domain/planner'
 import type { Task } from '../domain/model'
-import { addDays, weekday, weekdays } from '../domain/date'
+import { addDays, paddedMonthDay, weekday, weekdays } from '../domain/date'
 
-const shortDate = (date: string) => date.slice(5).replace('-', '/')
 const stopLabel = (date: string) => date ? date.slice(2).replaceAll('-', '/') : '任务池'
 
 export type DeferTarget = { task: Task; anchor: HTMLButtonElement }
@@ -52,7 +51,7 @@ export function DeferPopover({ target, today, close, save, draftDate }: {
     }}>
       <header><CalendarClock /><strong>{title}</strong>
         <PriorityDot priority={task.priority} />
-        <small>{task.date ? '原定 ' + shortDate(task.date) : '任务池'}</small>
+        <small>{task.date ? '原定 ' + paddedMonthDay(task.date) : '任务池'}</small>
         <button type="button" className="icon" aria-label="关闭" onClick={close}><X /></button>
       </header>
       {allowCancel && <div className="plan-actions" role="radiogroup" aria-label="变更方式">
@@ -64,7 +63,7 @@ export function DeferPopover({ target, today, close, save, draftDate }: {
           {choices.map((label, i) => {
             const day = addDays(min, i)
             return <button key={day} type="button" aria-pressed={date === day} onClick={() => setDate(day)}>
-              {label}<small>周{weekdays[weekday(day)]} · {shortDate(day)}</small>
+              {label}<small>周{weekdays[weekday(day)]} · {paddedMonthDay(day)}</small>
             </button>
           })}
         </div>
@@ -91,7 +90,7 @@ export function LockedCard({ task, next, mode, tone }: {
   mode: 'day' | 'detail' | 'month'
   tone: string
 }) {
-  const to = next.date && task.date.slice(0, 4) === next.date.slice(0, 4) ? shortDate(next.date) : stopLabel(next.date)
+  const to = next.date && task.date.slice(0, 4) === next.date.slice(0, 4) ? paddedMonthDay(next.date) : stopLabel(next.date)
   const label = task.title + ' · 已推迟至' + (next.date || '任务池')
   return <article className={['card', mode, tone, 'locked-card'].join(' ')}
     data-task={task.id} data-group="0" aria-disabled="true" aria-label={label} title={label}>
@@ -104,7 +103,7 @@ export function LockedCard({ task, next, mode, tone }: {
 export function DeferralBadge({ stops }: { stops: Task[] }) {
   const label = '推迟记录 · ' + stops.map(t => stopLabel(t.date)).join(' → ')
   return <span className="deferred-badge" title={label} aria-label={label}>
-    <History /><span>推迟自 {(stops[0].date ? shortDate(stops[0].date) : '任务池')}</span>
+    <History /><span>推迟自 {(stops[0].date ? paddedMonthDay(stops[0].date) : '任务池')}</span>
   </span>
 }
 
