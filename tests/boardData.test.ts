@@ -6,11 +6,9 @@ import { applySchedule, defaultRules, scheduleDay } from '../src/autoSchedule'
 import type { Planner, Task, WeeklyRule } from '../src/domain/model'
 import { board, monday, rule, task } from './fixtures'
 
-const options = {
-  cursor: monday, view: 'week', filter: 'all', hideDone: false, finishing: [], pendingFirst: true,
-} as const
-const view = (data: Planner, patch: Partial<Parameters<typeof boardData>[1]> = {}) =>
-  boardData(data, { ...options, finishing: [], ...patch })
+const view = (data: Planner, patch: Partial<Parameters<typeof boardData>[1]> = {}) => boardData(data, {
+  cursor: monday, view: 'week', filter: 'all', hideDone: false, finishing: [], pendingFirst: true, ...patch,
+})
 const ids = (tasks: Task[]) => tasks.map(t => t.id)
 
 test('浏览周、月、日仅投影对应整周，不改变快照，周一跨夜占用不进入排程结果', () => {

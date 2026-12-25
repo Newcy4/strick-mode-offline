@@ -70,6 +70,7 @@ test('旧推迟记录展开为前后相连的卡片，拒绝断链、分叉和�
   equal(c.previousId, b.id)
   equal(b.previousId, a.id)
   throws(() => expandHistory([a, c]), /前序/)
+  throws(() => parseBackup(JSON.stringify(board(a, c))), /前序/)
   throws(() => expandHistory([a, b, { ...c, previousId: a.id }]), /多个后续/)
   throws(() => expandHistory([{ ...a, previousId: c.id }, b, c]), /循环/)
 })
@@ -168,4 +169,52 @@ test('备份接受表单上限，超过任意一项就拒绝', () => {
     throws(() => parseBackup(JSON.stringify(board({ ...max, ...patch }))), /标题、备注或预计用时/)
   }
   throws(() => parseBackup(JSON.stringify({ ...data, rules: [{ ...fixedRule, schedule: { count: 100 } }] })), /每周次数/)
+})
+
+test('移回前序日期合并相邻安排，保留更早的历史和当时的原因', () => {
+  const first = move([task('a')], 'a', week[1], monday, { deferReason: '首次' })
+  const second = move(first, 'a', week[2], monday, { deferReason: '再次' })
+  const back = move(second, 'a', week[1], monday)
+  deepEqual(back.map(t => t.date), [monday, week[1]])
+  equal(back[1].id, 'a')
+  equal(back[1].previousId, back[0].id)
+  equal(back[1].deferral?.reason, '首次')
+  equal(second[2].deferral?.reason, '再次')
+  const original = move(back, 'a', monday, monday)
+  equal(original.length, 1)
+  equal(original[0].previousId, undefined)
+  equal(original[0].deferral, undefined)
+})
+
+test('从下周修订仅替换未调整的实例，保留旧周、已完成与已取消安排', () => {
+  const nextWeek = weekOf('2027-01-04')
+  const projected = project({ ...board(), rules: [fixedRule] }, [...week, ...nextWeek])
+  const data = { ...projected, tasks: projected.tasks.map(t => {
+    if (t.date === nextWeek[0]) return { ...t, done: true }
+    if (t.date === nextWeek[3]) return { ...t, cancellation: { at: 10, reason: '有事' } }
+    return t
+  }) }
+  const updated = { ...fixedRule, template: { ...fixedRule.template, title: '新标题' } }
+  const revised = revise(data, fixedRule, updated, nextWeek[0])
+  deepEqual(revised.rules.map(r => [r.start, r.end]), [[monday, nextWeek[0]], [nextWeek[0], undefined]])
+  deepEqual(revised.tasks, data.tasks.slice(0, -1))
+  const result = project(revised, [...week, ...nextWeek])
+  deepEqual(result.tasks.slice(0, -1), revised.tasks)
+  equal(result.tasks.at(-1)?.title, '新标题')
+  equal(result.tasks.at(-1)?.id, data.tasks.at(-1)?.id)
+  equal(project(result, nextWeek), result)
+  equal(data.tasks.at(-1)?.title, fixedRule.template.title)
+})
+
+test('删除推迟尾项后前序已改期，恢复为独立任务，不覆盖新安排', () => {
+  const chain = move([task('a')], 'a', week[1], monday, { deferReason: '明天' })
+  const deleted = recycle(board(...chain), 'a', 100)
+  const changed = { ...deleted, tasks: move(deleted.tasks, 'a', week[3], monday) }
+  const restored = recover(changed, changed.trash![0].id, 101)!
+  equal(restored.detached, true)
+  equal(restored.data.tasks.find(t => t.id === 'a')?.date, week[3])
+  equal(restored.task.date, week[1])
+  equal(restored.task.previousId, undefined)
+  equal(restored.task.deferral, undefined)
+  notEqual(restored.task.id, 'a')
 })
