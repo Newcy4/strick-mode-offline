@@ -54,7 +54,7 @@ aside {
 .pool-fold-picker p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 2px 9px; }
 .pool-fold-options { max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
 .pool-fold-options label {
-  display: flex; align-items: center; gap: 9px; padding: 0 9px; height: 37px; border-radius: 8px;
+  display: flex; align-items: center; gap: 9px; padding: 0 9px; height: 37px; border-radius: var(--control-radius);
   font-size: 13px; cursor: pointer;
 }
 .pool-fold-options label:hover { background: var(--soft); }

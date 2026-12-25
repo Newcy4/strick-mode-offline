@@ -5,6 +5,7 @@
 @import "shadcn/tailwind.css";
 
 /* This list defines the cascade. Keep feature overrides after their base styles. */
+@import "./tokens.css" layer(board);
 @import "./base.css" layer(board);
 @import "./board/sidebar.css" layer(board);
 @import "./board/layout.css" layer(board);
@@ -65,8 +66,8 @@
   --color-muted-foreground: var(--muted);
   --color-accent: var(--wash, #eff8f3);
   --color-accent-foreground: var(--accent, #167554);
-  --color-destructive: #b14040;
+  --color-destructive: var(--danger);
   --color-border: var(--line);
-  --color-input: #dde3df;
+  --color-input: var(--field-border);
   --color-ring: var(--outline, #6cb998);
 }

@@ -27,7 +27,7 @@ export function RecycleBin({ items, categoryFor, today, close, restore, empty }:
   const [confirming, setConfirming] = useState<DeletedTask[]>()
   const [failed, setFailed] = useState(false)
   const cancel = () => setConfirming(undefined)
-  return <Dialog title="回收站" close={close} action={
+  return <Dialog className="recycle-bin-dialog" title="回收站" close={close} action={
     <button className="empty-bin danger" disabled={!items.length} aria-haspopup="dialog"
       onClick={() => { setFailed(false); setConfirming(items) }}>
       <Trash2 />清空回收站

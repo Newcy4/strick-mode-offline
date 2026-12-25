@@ -1,0 +1,12 @@
+:root {
+  --muted: #77807e;
+  --line: #e7eae8;
+  --soft: #f5f7f6;
+  --field-border: #dde3df;
+  --control-radius: 8px;
+  --scroll-thumb: #c9d2cc;
+  --danger: #b14040;
+  --danger-wash: #fdf0ed;
+  --danger-text: #aa3737;
+  --validation-text: #953c32;
+}

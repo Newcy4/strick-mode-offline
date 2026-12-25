@@ -4,14 +4,14 @@ import { X } from 'lucide-react'
 
 type DialogProps = { title: string; close: () => void; children: ReactNode; action?: ReactNode }
 
-export function Dialog({ title, close, children, action }: DialogProps) {
+export function Dialog({ title, close, children, action, className }: DialogProps & { className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={e => {
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={e => {
     // Escape dismisses only the top dialog, even when nested in settings.
     e.stopPropagation()
     close()

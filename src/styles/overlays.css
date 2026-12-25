@@ -22,3 +22,4 @@ dialog::backdrop { background: #17262055; backdrop-filter: blur(3px); }
 .dialog-inner { padding: 24px; }
 .dialog-inner header { justify-content: space-between; margin-bottom: 20px; }
 .dialog-inner h2 { font-size: 19px; }
+.dialog-inner header .primary { margin-left: auto; padding: 0 12px; height: 34px; font-size: 13px; }

@@ -16,16 +16,8 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 
 .filters .visibility { padding-right: 6px; }
 .filters button[aria-pressed=true] { color: var(--accent); background: var(--wash); font-weight: 600; }
 .filters i,.choices i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-.fun { --color: #b53f77; --dot: #e983ae; --tint: #ffe9f3; }
-.teal { --color: #18788c; --dot: #55bcd0; --tint: #e0f6fa; }
-.coral { --color: #b84940; --dot: #ee796e; --tint: #ffe9e5; }
-.gold { --color: #936700; --dot: #e4b633; --tint: #fff4cc; }
-.work { --color: #4d6ac8; --dot: #799aff; --tint: #eaf0ff; }
-.study { --color: #8357be; --dot: #aa82e8; --tint: #f2ebfd; }
-.health { --color: #218461; --dot: #53bf93; --tint: #e1f5eb; }
-.life { --color: #b66b24; --dot: #f5a558; --tint: #fff0de; }
 
-.board-scroll { flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: #c9d2cc transparent; }
+.board-scroll { flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .week-board,.month-board { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-height: 100%; }
 .week-board { gap: clamp(8px,.8vw,16px); min-width: 924px; }
 .week-board .day-cell { position: relative; isolation: isolate; background: #f6f7f7; border-radius: 13px; padding: 0 8px 10px; }

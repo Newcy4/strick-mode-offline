@@ -83,7 +83,7 @@ export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions,
     setForm(undefined)
     setActive(first)
   }
-  return <Dialog title="我的目标" close={close}
+  return <Dialog className="goals-dialog" title="我的目标" close={close}
     action={<div className="goal-controls">
       {goals.length > 1 && <button className="sort-toggle" aria-pressed={sorting}
         onClick={() => setSorting(!sorting)}>{sorting ? <Check /> : <GripVertical />}{sorting ? '完成排序' : '排序'}</button>}

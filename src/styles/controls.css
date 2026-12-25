@@ -1,3 +1,7 @@
+input,textarea { border: 1px solid var(--field-border); border-radius: var(--control-radius); min-width: 0; padding: 9px; width: 100%; }
+input:focus,textarea:focus { outline: 2px solid color-mix(in srgb, var(--meter) 25%, transparent); border-color: var(--accent); }
+textarea { display: block; resize: vertical; min-height: 70px; }
+
 /* Category controls, switches and shared swatches */
 .field .manage-categories { margin: -6px -5px -6px auto; height: 29px; flex: none; border: 0; padding: 0; }
 .field .manage-categories svg { width: 16px; height: 16px; }
@@ -35,12 +39,12 @@
 
 .category-add { width: 100%; color: var(--accent); background: var(--pale); margin-top: 14px; height: 38px; }
 .category-add:hover { background: var(--wash); }
-.category-destination { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px; }
+.category-destination { width: 100%; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 9px; }
 .goal-choice select,.category-destination {
   padding-right: 24px; cursor: pointer;
   background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2359615f' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 5px center;
 }
-.primary:is(.delete-category,.overwrite,.danger) { background: #b14040; color: white; }
+.primary:is(.delete-category,.overwrite,.danger) { background: var(--danger); color: white; }
 .primary:is(.delete-category,.overwrite,.danger):hover:enabled { background: #943333; }
 @media (max-width: 472px) {
   .field .category-choices button { min-width: calc((100% - 10px) / 3); gap: 4px; }

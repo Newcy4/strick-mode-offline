@@ -32,7 +32,7 @@
 .linked-title,.link-list label span { flex: 1; min-width: 0; white-space: normal; word-break: break-word; text-align: left; justify-content: start; padding: 3px 0; }
 .linked small,.link-list small { color: var(--muted); font-size: 12px; }
 .link-list { max-height: 46vh; overflow-y: auto; }
-.link-list label { cursor: pointer; padding: 7px 6px; border-radius: 8px; }
+.link-list label { cursor: pointer; padding: 7px 6px; border-radius: var(--control-radius); }
 .link-list input { accent-color: var(--accent); height: 16px; width: 16px; }
 .no-goals { text-align: center; padding: 20px; }
 .no-goals svg { color: var(--accent); width: 36px; height: 36px; margin-bottom: 12px; }
@@ -40,7 +40,7 @@
 @media (max-width: 400px) {
   .goal-head { padding-left: 8px; }
   .goal-heading { padding: 8px; gap: 7px; }
-  .dialog-inner:has(>.goals) { padding: 12px; }
+  .goals-dialog > .dialog-inner { padding: 12px; }
   .goal-controls { gap: 5px; }
   .goal-controls .sort-toggle,.dialog-inner header .goal-controls .primary { padding: 0 6px; gap: 3px; }
   .goal-controls .sort-toggle svg { display: none; }

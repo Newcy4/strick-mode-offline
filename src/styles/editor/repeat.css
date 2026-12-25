@@ -18,7 +18,7 @@
 .repeat-start + .planned-start,.start-presets + .planned-start { margin-top: 14px; }
 .repeat-stop { margin-bottom: 14px; }
 .repeat-stop p { margin-top: 5px; font-size: 12px; color: var(--muted); }
-.repeat-stop p[role="alert"] { color: #953c32; }
+.repeat-stop p[role="alert"] { color: var(--validation-text); }
 .repeat-start label { flex: none; white-space: nowrap; }
 .repeat-start .picker-trigger { width: 142px; height: 34px; padding: 4px 7px; }
 .repeat-start p { font-size: 12px; color: var(--muted); line-height: 1.5; }

@@ -1,3 +1,13 @@
+/* Category tones are shared by cards, forms, goals and reports. */
+.fun { --color: #b53f77; --dot: #e983ae; --tint: #ffe9f3; }
+.teal { --color: #18788c; --dot: #55bcd0; --tint: #e0f6fa; }
+.coral { --color: #b84940; --dot: #ee796e; --tint: #ffe9e5; }
+.gold { --color: #936700; --dot: #e4b633; --tint: #fff4cc; }
+.work { --color: #4d6ac8; --dot: #799aff; --tint: #eaf0ff; }
+.study { --color: #8357be; --dot: #aa82e8; --tint: #f2ebfd; }
+.health { --color: #218461; --dot: #53bf93; --tint: #e1f5eb; }
+.life { --color: #b66b24; --dot: #f5a558; --tint: #fff0de; }
+
 /* Both the board and the small settings previews use these palettes. */
 [data-theme] {
   --primary: var(--accent);

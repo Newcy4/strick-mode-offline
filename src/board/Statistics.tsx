@@ -154,7 +154,7 @@ function TaskBreakdown({ item, categories, close, openDay, mode }: {
 } & Pick<Props, 'close' | 'openDay'>) {
   const [status, setStatus] = useState('全部')
   const shown = item.tasks.filter(t => status === '全部' || t.done === (status === '已完成'))
-  return <Dialog title={item.title} close={close}>
+  return <Dialog className="stat-breakdown-dialog" title={item.title} close={close}>
     <div className="stat-breakdown">
       {mode === 'all' ? <div className="view-switch">
         {['全部', '已完成', '待完成'].map((s, i) =>
@@ -189,7 +189,7 @@ export function Statistics({ data, cursor, view, today, close, openDay }: Props)
   const range = weekly ? dates[0].slice(0, 4) + '年 ' + shortDate(dates[0]) + ' – ' + shortDate(dates[6]) : monthTitle(date)
 
   return <>
-    <Dialog title="统计面板" close={close} action={
+    <Dialog className="statistics-dialog" title="统计面板" close={close} action={
       <div className="view-switch">
         <button aria-pressed={weekly} onClick={() => setWeekly(true)}>按周</button>
         <button aria-pressed={!weekly} onClick={() => setWeekly(false)}>按月</button>

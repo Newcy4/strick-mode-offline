@@ -18,7 +18,7 @@ type Props = {
 }
 
 export function SettingsDialog({ appearance, order, stored, unreadable, today, restore, clearExamples, close }: Props) {
-  return <Dialog title="看板设置" close={close}>
+  return <Dialog className="settings-dialog" title="看板设置" close={close}>
     <div className="settings-body">
       <ThemePicker {...appearance} />
       <BoardSwitch checked={order.pendingFirst} label="优先显示未完成" toggle={order.toggle}>
