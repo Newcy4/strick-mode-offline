@@ -1,3 +1,4 @@
+import { clampPosition, showAnchored } from './components/anchor'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Search, Target, X } from 'lucide-react'
 import { Swatches } from './components/Swatches'
@@ -57,30 +58,17 @@ function Picker({ anchor, value, complete, title, change, close }: IconProps & {
 
   useEffect(() => {
     const dialog = ref.current!
-    // The native top layer keeps the picker outside the scrollable goal list.
-    function position() {
-      const box = anchor.getBoundingClientRect()
-      const viewport = window.visualViewport
-      const w = viewport?.width ?? window.innerWidth
-      const h = viewport?.height ?? window.innerHeight
+    return showAnchored(dialog, anchor, (box, viewport) => {
+      const { width: w, height: h } = viewport
       dialog.style.maxHeight = Math.max(0, h - 20) + 'px'
       const { width, height } = dialog.getBoundingClientRect()
       const beside = box.right + 10 + width <= w - 10
       const x = beside ? box.right + 10 : box.left
       const below = h - box.bottom > box.top
       const y = beside ? box.top - 12 : below ? box.bottom + 8 : box.top - height - 8
-      dialog.style.left = Math.max(10, Math.min(x, w - width - 10)) + 'px'
-      dialog.style.top = (viewport?.offsetTop ?? 0) + Math.max(10, Math.min(y, h - height - 10)) + 'px'
-    }
-    dialog.showModal()
-    position()
-    window.addEventListener('resize', position)
-    window.visualViewport?.addEventListener('resize', position)
-    return () => {
-      window.removeEventListener('resize', position)
-      window.visualViewport?.removeEventListener('resize', position)
-      dialog.close()
-    }
+      dialog.style.left = clampPosition(x, 10, w - width - 10) + 'px'
+      dialog.style.top = viewport.offsetTop + clampPosition(y, 10, h - height - 10) + 'px'
+    })
   }, [anchor])
 
   return <dialog ref={ref} className="icon-picker" aria-label="选择目标图标"

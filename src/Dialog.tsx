@@ -1,3 +1,4 @@
+import { clampPosition, showAnchored } from './components/anchor'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
@@ -32,13 +33,11 @@ export function AnchoredDialog({ anchor, title, className, close, children, pref
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
-    const viewport = window.visualViewport
-    function position() {
-      const rect = anchor.getBoundingClientRect()
-      const top = (viewport?.offsetTop ?? 0) + 8
-      const left = (viewport?.offsetLeft ?? 0) + 8
-      const bottom = top + (viewport?.height ?? innerHeight) - 16
-      const right = left + (viewport?.width ?? innerWidth) - 16
+    return showAnchored(dialog, anchor, (rect, viewport) => {
+      const top = viewport.offsetTop + 8
+      const left = viewport.offsetLeft + 8
+      const bottom = top + viewport.height - 16
+      const right = left + viewport.width - 16
       const spaceBelow = bottom - rect.bottom - 12
       dialog.style.maxHeight = (preferBelow && spaceBelow >= 280 ? spaceBelow : bottom - top) + 'px'
       dialog.style.maxWidth = right - left + 'px'
@@ -46,20 +45,9 @@ export function AnchoredDialog({ anchor, title, className, close, children, pref
       const x = rect.left + rect.width / 2 - width / 2
       const below = rect.bottom + 12 + height <= bottom || bottom - rect.bottom >= rect.top - top
       const y = below ? rect.bottom + 12 : rect.top - height - 12
-      dialog.style.left = Math.max(left, Math.min(x, right - width)) + 'px'
-      dialog.style.top = Math.max(top, Math.min(y, bottom - height)) + 'px'
-    }
-    dialog.showModal()
-    position()
-    window.addEventListener('resize', position)
-    viewport?.addEventListener('resize', position)
-    viewport?.addEventListener('scroll', position)
-    return () => {
-      window.removeEventListener('resize', position)
-      viewport?.removeEventListener('resize', position)
-      viewport?.removeEventListener('scroll', position)
-      dialog.close()
-    }
+      dialog.style.left = clampPosition(x, left, right - width) + 'px'
+      dialog.style.top = clampPosition(y, top, bottom - height) + 'px'
+    }, true)
   }, [anchor, preferBelow])
 
   return <dialog ref={ref} className={'anchored-dialog ' + className} aria-label={title}
