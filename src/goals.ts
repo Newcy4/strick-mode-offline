@@ -1,8 +1,9 @@
-import { inRepeatWeek } from './repeats'
+import { replaceReferences } from './domain/references'
+import { inRepeatWeek, occurrence } from './repeats'
 import { pruneTrash } from './trash'
 import { categoryOptions } from './categories'
 import { activeTasks, latestTasks, validPlanRecords, examples, expandHistory, priorCards, validPriority } from './planner'
-import { cycleNames, tones, type Goal, type Planner, type Task, type WeeklyRule } from './domain/model'
+import { cycleNames, tones, type Goal, type GoalIcon, type Planner, type Task, type WeeklyRule } from './domain/model'
 import { dateKey, weekOf } from './domain/date'
 
 // Accept one emoji, including flags, skin tones and joined sequences.
@@ -73,4 +74,63 @@ export function withoutExamples(data: Planner): Planner {
   const trash = data.trash?.map(item => item.task.goalId && !goals.some(g => g.id === item.task.goalId)
     ? { ...item, task: { ...item.task, goalId: undefined } } : item)
   return { ...data, tasks, goals, trash }
+}
+
+export function addGoal(data: Planner, goal: Goal): Planner {
+  return { ...data, goals: [goal, ...data.goals] }
+}
+
+export function updateGoal(data: Planner, goal: Goal): Planner {
+  return { ...data, goals: data.goals.map(g => g.id === goal.id ? goal : g) }
+}
+
+export function setGoalIcon(data: Planner, id: string, icon?: GoalIcon): Planner {
+  const goal = data.goals.find(g => g.id === id)
+  return goal ? updateGoal(data, { ...goal, icon, demo: false }) : data
+}
+
+export function advanceGoal(data: Planner, id: string): Planner {
+  const goal = data.goals.find(g => g.id === id)
+  if (!goal?.manual) return data
+  return updateGoal(data, { ...goal, manual: { value: goal.manual.value + 1, unit: goal.manual.unit }, demo: false })
+}
+
+export function reorderGoals(data: Planner, ids: string[]): Planner {
+  const positions = new Map(ids.map((id, index) => [id, index]))
+  const rank = (g: Goal) => positions.get(g.id) ?? ids.length
+  return { ...data, goals: [...data.goals].sort((a, b) => rank(a) - rank(b)) }
+}
+
+export function pinGoal(data: Planner, id: string) {
+  return reorderGoals(data, [id])
+}
+
+export function removeGoal(data: Planner, id: string): Planner {
+  return {
+    ...data, goals: data.goals.filter(g => g.id !== id),
+    ...replaceReferences(data, item => item.goalId === id, { goalId: undefined }),
+  }
+}
+
+function tasksInScope(tasks: Task[], cursor: string) {
+  const monday = weekOf(cursor)[0]
+  return activeTasks(tasks).filter(t => inRepeatWeek(t, monday))
+}
+
+export function linkableTasks(tasks: Task[], goalId: string, cursor: string) {
+  return tasksInScope(tasks, cursor).filter(t => !t.goalId || t.goalId === goalId)
+}
+
+export function setGoalLinks(data: Planner, goalId: string, cursor: string, selected: ReadonlySet<string>): Planner {
+  const available = new Set(tasksInScope(data.tasks, cursor))
+  const tasks = data.tasks.map(task => {
+    if (!available.has(task) || selected.has(task.id) === (task.goalId === goalId)) return task
+    return occurrence(task, { goalId: selected.has(task.id) ? goalId : undefined })
+  })
+  return { ...data, tasks }
+}
+
+// Unlike the batch picker, a direct drop can move a task between goals.
+export function linkTask(data: Planner, taskId: string, goalId: string): Planner {
+  return { ...data, tasks: data.tasks.map(t => t.id === taskId ? occurrence(t, { goalId }) : t) }
 }

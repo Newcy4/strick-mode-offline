@@ -3,14 +3,17 @@ import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'l
 import { DayCell, DayDetail } from '../board/DayCell'
 import { TaskCard, type CardMode } from '../board/TaskCard'
 import { activeTasks, latestTasks, canSchedule, type PlanChange, move, priorCards, successors, type View } from '../planner'
-import { categoryOptions, findCategory } from '../categories'
+import { categoryInUse, categoryOptions, findCategory, removeCategory, saveCategory } from '../categories'
 import { useBoardShortcuts } from './useBoardShortcuts'
 import { SettingsDialog } from './SettingsDialog'
 import { Editor } from '../Editor'
 import { PoolList } from '../PoolList'
 import { DeferPopover, type DeferTarget } from '../Deferral'
 import { GoalPanel } from '../GoalPanel'
-import { readPlanner, storageKey, withoutExamples } from '../goals'
+import {
+  addGoal, advanceGoal, linkTask, pinGoal, readPlanner, removeGoal, reorderGoals, setGoalIcon,
+  setGoalLinks, storageKey, updateGoal, withoutExamples,
+} from '../goals'
 import { MiniCalendar, Progress } from '../Calendar'
 import { Statistics } from '../Statistics'
 import { RepeatManager, type RepeatDraft } from '../RepeatTasks'
@@ -363,7 +366,7 @@ export function App() {
     if (zoneName.startsWith('goal:')) {
       const goal = goals.find(g => 'goal:' + g.id === zoneName)
       if (!goal || task.goalId === goal.id) return
-      commit({ ...data, tasks: tasks.map(t => t.id === task.id ? occurrence(t, { goalId: goal.id }) : t) }, '已关联「' + goal.title + '」')
+      commit(linkTask(data, task.id, goal.id), '已关联「' + goal.title + '」')
       setDrawer(false)
       return
     }
@@ -473,7 +476,22 @@ export function App() {
       openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
     {detail && <DayDetail date={detail} tasks={forDay(tasks, detail, true)} {...{ view, add, zone, line, card, ghost }}
       close={() => setDetail('')} open={view => { setCursor(detail); setView(view); setDetail('') }} />}
-    {goalPanel && <GoalPanel data={data} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)} commit={commit}
+    {goalPanel && <GoalPanel tasks={tasks} goals={goals} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)}
+      actions={{
+        save: (goal, creating) => creating
+          ? commit(addGoal(data, goal), '已新建并置顶目标')
+          : commit(updateGoal(data, goal), '已更新目标'),
+        remove: id => {
+          const next = removeGoal(data, id)
+          commit(next, '目标已删除，任务已保留')
+          return next.goals[0]?.id ?? ''
+        },
+        icon: (id, icon) => commit(setGoalIcon(data, id, icon), '已更新目标图标'),
+        advance: id => commit(advanceGoal(data, id), '已更新目标'),
+        pin: id => commit(pinGoal(data, id), '已置顶目标'),
+        reorder: ids => commit(reorderGoals(data, ids), '已调整目标顺序'),
+        link: (id, selected) => commit(setGoalLinks(data, id, cursor, selected), '已更新关联任务'),
+      }}
       repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
     {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)}
       save={change => changePlan(deferring.task, change)} />}
@@ -484,8 +502,18 @@ export function App() {
     {manager && <RepeatManager today={today} rules={data.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(data, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
     {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
-      saveCategories={next => commit(next, '已更新分类')}
-      newGoal={goal => commit({ ...data, goals: [goal, ...goals] }, '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
+      categoryActions={{
+        inUse: id => categoryInUse(stored, id),
+        reorder: categoryOrder => commit({ ...stored, categoryOrder }, '已更新分类'),
+        save: item => commit(saveCategory(stored, item), '已更新分类'),
+        remove: (id, destination) => {
+          const next = removeCategory(stored, id, destination)
+          if (next === stored) return false
+          commit(next, '已更新分类')
+          return true
+        },
+      }}
+      newGoal={goal => commit(addGoal(data, goal), '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
     {binOpen && <RecycleBin items={stored.trash ?? []} categories={categories} today={today}
       close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}

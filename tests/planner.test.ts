@@ -8,19 +8,12 @@ import { project, revise, stackPool } from '../src/repeats'
 import { report } from '../src/report'
 import { layout, planAt, range, timelineTime } from '../src/timeline'
 import { expiresAt, historyAfterEmpty, pruneTrash, recover, recycle } from '../src/trash'
-import type { Planner, Task, WeeklyRule } from '../src/domain/model'
+import type { Planner, WeeklyRule } from '../src/domain/model'
 import { addDays, clock, elapsed, minutesOf, monthOf, weekOf } from '../src/domain/date'
+import { board, monday, rule, task } from './fixtures'
 
-const monday = '2026-12-28'
 const week = weekOf(monday)
-const task = (id: string, patch: Partial<Task> = {}): Task => ({
-  id, title: id, category: 'work', minutes: 30, notes: '', date: monday, done: false, ...patch,
-})
-const board = (...tasks: Task[]): Planner => ({ tasks, goals: [], rules: [], skipped: [] })
-const fixedRule: WeeklyRule = {
-  id: 'series', start: monday, schedule: { days: [0, 3, 4] },
-  template: { title: '复盘', category: 'work', notes: '', minutes: 30 },
-}
+const fixedRule: WeeklyRule = { ...rule, schedule: { days: [0, 3, 4] } }
 
 test('本地日历按周一补齐整周，跨年、闰月和夏令时切换不跳日', () => {
   deepEqual(weekOf('2027-01-03'), [monday, '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'])

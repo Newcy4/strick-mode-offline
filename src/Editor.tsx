@@ -5,7 +5,7 @@ import { CancellationRecord } from './editor/CancellationRecord'
 import { EstimateFields, RepeatStopField } from './editor/TimeFields'
 import { GoalSymbol } from './GoalIcon'
 import { categoryOptions, findCategory } from './categories'
-import { CategorySettings } from './CategorySettings'
+import { CategorySettings, type CategoryActions } from './CategorySettings'
 import { canSchedule, type PlanChange } from './planner'
 import { ActualTimeFields } from './TaskTime'
 import { Dialog } from './Dialog'
@@ -20,7 +20,7 @@ import { limits } from './domain/limits'
 
 type EditorProps = {
   data: Planner
-  saveCategories: (next: Planner) => void
+  categoryActions: CategoryActions
   cursor: string
   draft?: RepeatDraft
   saveRule: (rule: WeeklyRule, previous?: WeeklyRule) => void
@@ -35,7 +35,7 @@ type EditorProps = {
   remove: () => void
 }
 
-export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal, initial, stops, today, close, save, changePlan, restorePlan, remove }: EditorProps) {
+export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal, initial, stops, today, close, save, changePlan, restorePlan, remove }: EditorProps) {
   const { goals } = data
   const categories = categoryOptions(data)
   const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
@@ -184,10 +184,8 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
     {planAnchor && <DeferPopover draftDate={task.date} target={{ anchor: planAnchor, task: { ...task, date: initial.date } }}
       today={today} close={() => setPlanAnchor(undefined)}
       save={change => changePlan({ ...task, date: initial.date, title: task.title.trim(), category, demo: false }, change)} />}
-    {categoryDialog && <CategorySettings mode={categoryDialog} data={data} selected={category}
-      reorder={categoryOrder => saveCategories({ ...data, categoryOrder })}
-      close={() => setCategoryDialog(undefined)} save={(next, selected) => {
-        saveCategories(next)
+    {categoryDialog && <CategorySettings mode={categoryDialog} categories={categories} selected={category}
+      actions={categoryActions} close={() => setCategoryDialog(undefined)} select={selected => {
         update({ category: selected })
         setCategoryDialog(undefined)
       }} />}

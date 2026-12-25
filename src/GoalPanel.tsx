@@ -2,24 +2,19 @@ import { useState } from 'react'
 import { Check, ChevronDown, GripVertical, Link2, Pencil, Pin, Plus, Repeat2, Target } from 'lucide-react'
 import { IconButton } from './GoalIcon'
 import { Dialog } from './Dialog'
-import { goalStats } from './goals'
-import { successors } from './planner'
+import { goalStats, linkableTasks } from './goals'
 import { useSortableList } from './components/useSortableList'
 import { TaskTick, type TimeTarget } from './TaskTime'
-import { inRepeatWeek, occurrence, stackPool } from './repeats'
-import { cycleNames, type Goal, type Planner, type Task } from './domain/model'
-import { weekOf } from './domain/date'
+import { stackPool } from './repeats'
+import { cycleNames, type Goal, type GoalIcon, type Task } from './domain/model'
 import { GoalForm } from './GoalForm'
 import { GoalMeter } from './GoalMeter'
 
 function LinkTasks({ cursor, goal, tasks, close, apply }: {
   cursor: string
-  goal: Goal; tasks: Task[]; close: () => void; apply: (tasks: Task[]) => void
+  goal: Goal; tasks: Task[]; close: () => void; apply: (selected: ReadonlySet<string>) => void
 }) {
-  const monday = weekOf(cursor)[0]
-  const locked = successors(tasks)
-  const inScope = (t: Task) => !t.cancellation && !locked.has(t.id) && inRepeatWeek(t, monday)
-  const available = tasks.filter(t => inScope(t) && (!t.goalId || t.goalId === goal.id))
+  const available = linkableTasks(tasks, goal.id, cursor)
   const [selected, setSelected] = useState(() => new Set(available.filter(t => t.goalId === goal.id).map(t => t.id)))
   const [query, setQuery] = useState('')
   const results = available.filter(t => t.title.includes(query.trim()))
@@ -40,20 +35,26 @@ function LinkTasks({ cursor, goal, tasks, close, apply }: {
     </div>
     <footer>
       <button className="quiet" onClick={close}>取消</button>
-      <button className="primary" onClick={() => apply(tasks.map(t => {
-        if (!inScope(t) || selected.has(t.id) === (t.goalId === goal.id)) return t
-        return occurrence(t, { goalId: selected.has(t.id) ? goal.id : undefined })
-      }))}>保存关联（{selected.size}）</button>
+      <button className="primary" onClick={() => apply(selected)}>保存关联（{selected.size}）</button>
     </footer>
   </Dialog>
 }
 
 type GoalPanelProps = {
-  data: Planner
+  goals: Goal[]
+  tasks: Task[]
   initialGoalId?: string
   cursor: string
   close: () => void
-  commit: (data: Planner, text: string) => void
+  actions: {
+    save: (goal: Goal, creating: boolean) => void
+    remove: (id: string) => string
+    icon: (id: string, icon?: GoalIcon) => void
+    advance: (id: string) => void
+    pin: (id: string) => void
+    reorder: (ids: string[]) => void
+    link: (id: string, selected: ReadonlySet<string>) => void
+  }
   editTask: (task: Task) => void
   addTask: (goalId: string) => void
   repeat: (goalId: string) => void
@@ -61,34 +62,23 @@ type GoalPanelProps = {
   record: (target: TimeTarget) => void
 }
 
-export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask, addTask, repeat, toggle, record }: GoalPanelProps) {
-  const { tasks, goals } = data
+export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions, editTask, addTask, repeat, toggle, record }: GoalPanelProps) {
   const [active, setActive] = useState(initialGoalId ?? '')
   const [sorting, setSorting] = useState(false)
   const { drag, target, start, onKeyDown } = useSortableList(goals, ordered => {
-    commit({ ...data, goals: ordered }, '已调整目标顺序')
+    actions.reorder(ordered.map(goal => goal.id))
   })
   const [form, setForm] = useState<Goal | 'new'>()
   const [link, setLink] = useState<Goal>()
   function save(goal: Goal) {
-    const creating = form === 'new'
-    const next = creating ? [goal, ...goals] : goals.map(g => g.id === goal.id ? goal : g)
-    commit({ ...data, goals: next }, creating ? '已新建并置顶目标' : '已更新目标')
+    actions.save(goal, form === 'new')
     setActive(goal.id)
     setForm(undefined)
   }
   function remove(goal: Goal) {
-    const next = goals.filter(g => g.id !== goal.id)
-    commit({
-      ...data, goals: next,
-      rules: data.rules.map(r => r.template.goalId === goal.id
-        ? { ...r, template: { ...r.template, goalId: undefined } } : r),
-      tasks: tasks.map(t => t.goalId === goal.id ? { ...t, goalId: undefined } : t),
-      trash: data.trash?.map(item => item.task.goalId === goal.id
-        ? { ...item, task: { ...item.task, goalId: undefined } } : item),
-    }, '目标已删除，任务已保留')
+    const first = actions.remove(goal.id)
     setForm(undefined)
-    setActive(next[0]?.id ?? '')
+    setActive(first)
   }
   return <Dialog title="我的目标" close={close}
     action={<div className="goal-controls">
@@ -108,7 +98,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
             onPointerDown={e => start(e, goal)} onKeyDown={e => onKeyDown(e, index)}><GripVertical /></button>}
           <div className="goal-head">
             {!sorting && <IconButton value={goal.icon} title={goal.title} complete={stats.percent === 100}
-              change={icon => commit({ ...data, goals: goals.map(g => g.id === goal.id ? { ...g, icon, demo: false } : g) }, '已更新目标图标')} />}
+              change={icon => actions.icon(goal.id, icon)} />}
             <button className="goal-heading" aria-expanded={open} disabled={sorting} onClick={() => setActive(open ? '' : goal.id)}>
               <span className="goal-info">
                 <span className="goal-title"><strong title={goal.title}>{goal.title}</strong>
@@ -124,11 +114,11 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
             <div className="goal-actions">
               <small>{stats.period}</small>
               <button onClick={() => setForm(goal)}><Pencil />{goal.manual ? '记录进度 / 编辑' : '编辑目标'}</button>
-              {index > 0 && <button onClick={() => commit({ ...data, goals: [goal, ...goals.filter(g => g !== goal)] }, '已置顶目标')}><Pin />置顶到看板</button>}
+              {index > 0 && <button onClick={() => actions.pin(goal.id)}><Pin />置顶到看板</button>}
             </div>
             {goal.manual && <div className="quick-progress">
               <span>累计 {stats.value} {stats.unit}</span>
-              <button onClick={() => save({ ...goal, manual: { value: stats.value + 1, unit: stats.unit }, demo: false })}>
+              <button onClick={() => actions.advance(goal.id)}>
                 <Plus />1 {stats.unit}
               </button>
             </div>}
@@ -155,6 +145,6 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
     {form && <GoalForm initial={form === 'new' ? undefined : form} save={save} close={() => setForm(undefined)}
       remove={form === 'new' ? undefined : () => remove(form)} />}
     {link && <LinkTasks cursor={cursor} goal={link} tasks={tasks} close={() => setLink(undefined)}
-      apply={next => { commit({ ...data, tasks: next }, '已更新关联任务'); setLink(undefined) }} />}
+      apply={selected => { actions.link(link.id, selected); setLink(undefined) }} />}
   </Dialog>
 }

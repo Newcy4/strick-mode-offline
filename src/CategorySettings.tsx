@@ -1,24 +1,31 @@
 import { useState } from "react";
 import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
-import { categoryOptions, findCategory, type CategoryOption } from "./categories";
+import { findCategory, type CategoryOption } from "./categories";
 import { useSortableList } from "./components/useSortableList";
 import { Dialog } from "./Dialog";
 import { Swatches } from "./components/Swatches";
-import type { Category, CustomCategory, Planner, Tone } from "./domain/model";
+import type { Category, CustomCategory, Tone } from "./domain/model";
 import { limits } from "./domain/limits";
+
+export type CategoryActions = {
+  inUse: (id: Category) => boolean;
+  save: (category: CustomCategory) => void;
+  remove: (id: CustomCategory["id"], destination?: Category) => boolean;
+  reorder: (order: Category[]) => void;
+};
 
 type Props = {
   mode: "create" | "manage";
-  data: Planner;
+  categories: CategoryOption[];
+  actions: CategoryActions;
   selected: Category;
   close: () => void;
-  reorder: (order: Category[]) => void;
-  save: (next: Planner, selected: Category) => void;
+  select: (id: Category) => void;
 };
 
 function CategorySort({ categories, reorder }: {
   categories: CategoryOption[];
-  reorder: Props["reorder"];
+  reorder: CategoryActions["reorder"];
 }) {
   const { drag, target, start, onKeyDown } = useSortableList(categories, ordered => {
     reorder(ordered.map(c => c.id));
@@ -41,8 +48,8 @@ function CategorySort({ categories, reorder }: {
   </>;
 }
 
-export function CategorySettings({ mode, data, selected, close, save, reorder }: Props) {
-  const custom = data.customCategories ?? [];
+export function CategorySettings({ mode, categories, actions, selected, close, select }: Props) {
+  const custom = categories.filter((c): c is CustomCategory => c.id.startsWith("custom-"));
   const [action, setAction] = useState<"create" | "manage" | "edit" | "delete">(
     mode,
   );
@@ -51,7 +58,6 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
   const [name, setName] = useState("");
   const [tone, setTone] = useState<Tone>("teal");
   const [destination, setDestination] = useState("");
-  const categories = categoryOptions(data);
   const options = categories.filter((c) => c.id !== current?.id);
   const [sorting, setSorting] = useState(false);
   const label = name.trim();
@@ -76,9 +82,9 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
         action={<button className="sort-toggle" aria-pressed={sorting} onClick={() => setSorting(!sorting)}>
           {sorting ? <Check /> : <GripVertical />}{sorting ? "完成排序" : "排序"}
         </button>}>
-        {sorting ? <CategorySort categories={categories} reorder={reorder} /> : <>
+        {sorting ? <CategorySort categories={categories} reorder={actions.reorder} /> : <>
           <div className="category-list">
-            {categories.filter((c): c is CustomCategory => c.id.startsWith("custom-")).map((c) => (
+            {custom.map((c) => (
               <div key={c.id} className={c.tone}>
                 <button
                   aria-label={"编辑分类 " + c.label}
@@ -110,33 +116,11 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
   }
 
   if (action === "delete" && current) {
-    const used =
-      data.tasks.some((t) => t.category === current.id) ||
-      data.trash?.some((item) => item.task.category === current.id) ||
-      data.rules.some((r) => r.template.category === current.id);
+    const used = actions.inUse(current.id);
     const target = findCategory(options, destination);
     function remove(category: CustomCategory) {
-      if (used && !target) return;
-      const next = target?.id ?? "work";
-      save(
-        {
-          ...data,
-          categoryOrder: options.map((option) => option.id),
-          customCategories: custom.filter((c) => c.id !== category.id),
-          tasks: data.tasks.map((t) =>
-            t.category === category.id ? { ...t, category: next } : t,
-          ),
-          trash: data.trash?.map((item) =>
-            item.task.category === category.id ? { ...item, task: { ...item.task, category: next } } : item,
-          ),
-          rules: data.rules.map((r) =>
-            r.template.category === category.id
-              ? { ...r, template: { ...r.template, category: next } }
-              : r,
-          ),
-        },
-        selected === category.id ? next : selected,
-      );
+      if (!actions.remove(category.id, target?.id)) return;
+      select(selected === category.id ? target?.id ?? "work" : selected);
     }
     return (
       <Dialog title="删除分类" close={close}>
@@ -183,27 +167,13 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
         onSubmit={(e) => {
           e.preventDefault();
           if (!label || duplicate) return;
-          if (current) {
-            save(
-              {
-                ...data,
-                customCategories: custom.map((c) =>
-                  c.id === current.id ? { ...c, tone, label } : c,
-                ),
-              },
-              selected,
-            );
-          } else {
-            const created: CustomCategory = {
-              id: `custom-${crypto.randomUUID()}`,
-              tone,
-              label,
-            };
-            save(
-              { ...data, customCategories: [...custom, created] },
-              created.id,
-            );
-          }
+          const category: CustomCategory = {
+            id: current?.id ?? `custom-${crypto.randomUUID()}`,
+            tone,
+            label,
+          };
+          actions.save(category);
+          select(current ? selected : category.id);
         }}
       >
         <input
