@@ -1,0 +1,29 @@
+/* Goal management and task linking */
+.goal-choice,.goal-values,.goal-actions,.linked>div,.link-list label,.confirm { display: flex; align-items: center; gap: 10px; }
+.goal-choice { border-block: 1px solid var(--line); margin: -3px 0 16px; padding-block: 10px; color: var(--muted); }
+.goal-choice select { flex: 1; min-width: 0; color: #313b36; border: 0; text-overflow: ellipsis; padding: 5px 0; }
+.goal-choice button,.goal-actions button { font-size: 13px; color: var(--accent); padding: 6px; }
+.goal-choice button:hover,.goal-actions button:hover,.link-list label:hover,.linked-title:hover { background: var(--pale); }
+.goal-values label { font-size: 13px; font-weight: 600; flex: 1; min-width: 0; }
+.goal-values input { display: block; margin-top: 8px; font-weight: 450; }
+.goal-hint { margin: 10px 0; color: var(--muted); line-height: 1.7; font-size: 12px; }
+.confirm { flex-wrap: wrap; margin-top: 18px; justify-content: end; }
+.confirm p { flex: 1 0 100%; }
+.confirm .danger { color: #b14040; padding: 10px; }
+dialog:has(.goals) { width: min(510px,94vw); }
+.goals { display: grid; grid-template-columns: minmax(0,1fr); gap: 7px; overflow: auto; max-height: calc(90dvh - 116px); padding: 3px; margin: -3px; }
+.dialog-inner:has(>.goals) { padding: 18px; }
+.dialog-inner:has(>.goals)>header { gap: 9px; margin-bottom: 14px; }
+.goal-controls { display: flex; gap: 8px; margin-left: auto; }
+.sort-toggle { padding: 0 9px; font-size: 13px; color: #596861; height: 34px; border: 1px solid #dfe6e2; }
+.sort-toggle:hover,.sort-toggle[aria-pressed=true] { background: var(--wash); color: var(--accent); }
+.sort-hint { font-size: 12px; color: #697770; margin: -3px 0 10px; }
+.sorting .goal-row { display: flex; align-items: center; }
+.sorting .goal-heading { opacity: 1; padding-left: 0; }
+.sort-handle { cursor: grab; touch-action: none; width: 36px; align-self: stretch; flex: none; color: #7b9086; }
+.sort-handle svg { width: 20px; height: 20px; }
+.sort-handle:hover { background: var(--pale); color: var(--accent); }
+.goal-row.insert-before { box-shadow: 0 -3px var(--accent); }
+.goals:has(.insert-end) .goal-row:last-of-type { box-shadow: 0 3px var(--accent); }
+.insert-end { display: none; }
+.dialog-inner header .primary { margin-left: auto; padding: 0 12px; height: 34px; font-size: 13px; }

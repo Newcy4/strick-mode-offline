@@ -1,0 +1,33 @@
+/* Deleted tasks */
+.bin-entry { margin-bottom: 0; }
+.bin-entry + .settings { margin-top: 0; }
+.bin-entry .count { margin-left: auto; color: var(--accent); background: var(--wash); }
+.dialog-inner:has(>.recycle-bin)>header { margin-bottom: 14px; }
+.empty-bin { margin-left: auto; margin-right: 6px; padding: 0 9px; height: 32px; font-size: 13px; color: #b14040; }
+.empty-bin:disabled { color: var(--muted); }
+.empty-bin svg { width: 15px; height: 15px; }
+.empty-bin-warning { line-height: 1.7; margin-bottom: 12px; }
+.empty-bin-warning strong { color: #b14040; }
+.recycle-bin>p {
+  display: flex; align-items: center; gap: 7px; background: var(--pale); color: var(--caption);
+  font-size: 12px; line-height: 1.5; padding: 9px 11px; border-radius: 9px;
+}
+.recycle-bin svg { width: 15px; height: 15px; }
+.recycle-bin ul { list-style: none; margin: 4px 0 -10px; padding: 0; max-height: 58dvh; overflow-y: auto; scrollbar-width: thin; }
+.recycle-bin li { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 14px 3px; }
+.recycle-bin li+li { border-top: 1px solid var(--line); }
+.recycle-bin li>div { min-width: 0; }
+.recycle-bin li strong {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; font-weight: 600; line-height: 1.5;
+}
+.recycle-bin li strong svg { vertical-align: -2px; color: var(--accent); margin-right: 4px; }
+.bin-meta { display: flex; align-items: center; gap: 4px; margin: 6px 0 4px; flex-wrap: wrap; font-size: 12px; color: #58635e; }
+.bin-meta span { border-radius: 5px; padding: 2px 6px; color: var(--color); background: var(--tint); margin-right: 4px; }
+.bin-meta svg { width: 13px; }
+.recycle-bin small { color: var(--muted); font-size: 12px; }
+.recycle-bin li button { font-size: 13px; background: var(--wash); color: var(--accent); padding: 0 10px; height: 34px; flex: none; }
+.recycle-bin li button:hover { background: var(--primary); color: var(--on-primary); }
+.bin-empty { display: grid; justify-items: center; gap: 7px; padding: 36px 0 24px; font-size: 13px; color: var(--muted); }
+.bin-empty strong { color: #434c48; font-size: 15px; }
+.bin-empty svg { width: 30px; height: 30px; margin-bottom: 7px; color: var(--outline); }

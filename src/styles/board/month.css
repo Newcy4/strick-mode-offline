@@ -1,0 +1,17 @@
+.month-board { grid-template-rows: 36px; grid-auto-rows: auto; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.weekday { display: grid; place-items: center; color: #7d8782; background: #f6f8f6; font-size: 13px; }
+.month-board .day-cell { border-top: 1px solid var(--line); padding: 4px 6px 7px; min-height: 84px; }
+.month-board .day-cell:not(:nth-child(7n)) { border-right: 1px solid var(--line); }
+.month-board .today { background: var(--pale); }
+.month-board .outside { background: #fafbf9; }
+.outside .day-date b { color: #b6bdb9; }
+.month-board header { height: 32px; padding: 0; }
+.month-board .day-date b { font-size: 13px; line-height: 24px; width: 24px; }
+.month-board .plus { opacity: 0; height: 24px; }
+.month-board .day-cell:hover .plus,.month-board .plus:focus-visible { opacity: 1; }
+.card.month { grid-template-columns: auto minmax(0,1fr); gap: 6px; padding: 4px 7px; border-radius: 5px; }
+.month .tick { grid-area: 1 / 1; width: 13px; height: 13px; }
+.month .tick svg { width: 10px; }
+.month .card-title { grid-area: 1 / 2; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.month-board .slot + .slot { margin-top: 4px; }
+.more { font-size: 12px; color: var(--muted); padding: 4px 5px 0; }

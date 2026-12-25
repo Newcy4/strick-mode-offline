@@ -1,0 +1,25 @@
+@media (max-width: 720px) {
+  .filter-options { scrollbar-width: none; }
+  .goal-line .goal-symbol { width: 16px; height: 16px; font-size: 12px; }
+  .goal-line .goal-symbol svg,.stat-goals .goal-symbol svg { display: block; width: 12px; }
+}
+@media (max-width: 390px) {
+  .icon-picker>div { padding: 12px; }
+  .picker-body { grid-template-columns: 45px 1fr; gap: 6px; }
+  .picker-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .icon-picker[open] { animation: picker-enter .16s ease-out; }
+  @keyframes picker-enter { from { opacity: 0; transform: translateY(5px); } }
+}
+@media (max-width: 450px) {
+  .filter-options button { padding-inline: 3px; gap: 3px; }
+  .picker-search input { font-size: 16px; }
+}
+@media (max-width: 365px) {
+  .filter-options button { padding-inline: 2px; gap: 2px; }
+  .filter-options i { width: 4px; height: 4px; }
+}
+@media (max-width: 340px) {
+  .filter-options button { padding-inline: 1px; }
+}

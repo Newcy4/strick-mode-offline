@@ -3,14 +3,39 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./styles.css" layer(board);
-@import "./task-time.css" layer(board);
-@import "./deferral.css" layer(board);
-@import "./statistics.css" layer(board);
-@import "./day-view.css" layer(board);
-@import "./schedule.css" layer(board);
+
+/* This list defines the cascade. Keep feature overrides after their base styles. */
+@import "./base.css" layer(board);
+@import "./board/sidebar.css" layer(board);
+@import "./board/layout.css" layer(board);
+@import "./board/cards.css" layer(board);
+@import "./board/month.css" layer(board);
+@import "./overlays.css" layer(board);
+@import "./editor/form.css" layer(board);
+@import "./settings/backup.css" layer(board);
+@import "./board/day-detail.css" layer(board);
+@import "./board/responsive.css" layer(board);
+@import "./board/overview.css" layer(board);
+@import "./goals/management.css" layer(board);
+@import "./tasks/card-marks.css" layer(board);
+@import "./goals/list.css" layer(board);
+@import "./editor/repeat.css" layer(board);
+@import "./controls.css" layer(board);
+@import "./goals/icons.css" layer(board);
+@import "./controls-responsive.css" layer(board);
+@import "./board/recycle-bin.css" layer(board);
+@import "./settings/dialog.css" layer(board);
+
+/* Task controls and specialized views override the shared board rules. */
+@import "./tasks/task-time.css" layer(board);
+@import "./tasks/deferral.css" layer(board);
+@import "./board/statistics.css" layer(board);
+@import "./board/day-view.css" layer(board);
+@import "./board/schedule.css" layer(board);
+
+/* Themes set the palette before priority accents are applied. */
 @import "./themes.css" layer(board);
-@import "./priority.css" layer(board);
+@import "./tasks/priority.css" layer(board);
 
 /* Keep the board's existing reset. Give shadcn components the border and
    table defaults they need without resetting dialogs or task cards. */

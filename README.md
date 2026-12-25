@@ -11,9 +11,26 @@ pnpm dev
 
 打开 [本地看板](http://127.0.0.1:5180/strick-mode-offline/)。运行 `pnpm build` 可检查类型并构建到 `dist/`。
 
+## 源码与样式
+
+`src/main.tsx` 挂载应用，并加载唯一的样式入口 [styles/index.css](src/styles/index.css)。
+
+| 目录 | 负责的内容 |
+| --- | --- |
+| [app](src/app/) | 组装各视图，协调导航、快捷键、快照提交、撤销与同步 |
+| [domain](src/domain/) | 任务、重复、排程、目标、分类、回收站、统计和时间计算。业务规则可脱离浏览器测试 |
+| [storage](src/storage/) | 本地存储读写、偏好和备份解析 |
+| [board](src/board/) | 周月日视图、任务池、统计和回收站。看板显示的数据和拖放操作分别从 [boardData.ts](src/board/boardData.ts) 和 [taskDrop.ts](src/board/taskDrop.ts) 读起 |
+| [editor](src/editor/) | 任务草稿、普通与重复任务表单、分类管理 |
+| [tasks](src/tasks/) | 卡片、日视图和编辑器之间共用的时间、推迟、优先级与备注控件 |
+| [goals](src/goals/) · [settings](src/settings/) | 目标面板及目标控件，设置、主题选择和备份导入界面 |
+| [components](src/components/) · [lib](src/lib/) | 通用控件、排序和浮层交互，纯工具函数与组件库适配 |
+
+样式集中放在 [src/styles/](src/styles/)。修改日视图可对应查看 [board/DayView.tsx](src/board/DayView.tsx) 和 [styles/board/day-view.css](src/styles/board/day-view.css)。共用控件、浮层和主题分别在 `controls.css`、`overlays.css` 和 `themes.css`。新增样式表统一在入口中按覆盖关系引入，保留现有层级和顺序。拖动坐标、时间块位置、进度等运行时数值仍由组件计算。
+
 ## 界面组件
 
-项目使用 Tailwind CSS v4 的 Vite 插件和 shadcn/ui（Radix Nova）。运行 `pnpm exec shadcn add tooltip` 等命令可以按需添加组件。组件保存在 `src/components/ui`，`@/` 指向 `src/`。样式入口 `src/index.css` 将组件颜色映射到看板主题，保留原有基础样式，未启用全局 Preflight。
+项目使用 Tailwind CSS v4 的 Vite 插件和 shadcn/ui（Radix Nova）。运行 `pnpm exec shadcn add tooltip` 等命令可以按需添加组件。组件保存在 `src/components/ui`，`@/` 指向 `src/`。样式入口 `src/styles/index.css` 将组件颜色映射到看板主题，保留原有基础样式，未启用全局 Preflight。
 
 选择器通过 `PopoverContent` 的 `container` 属性在当前模态框内显示。更新 shadcn 组件时请保留这处适配。
 

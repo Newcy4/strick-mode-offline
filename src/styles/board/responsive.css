@@ -1,0 +1,92 @@
+@media (max-width: 1340px) {
+  .week-board { gap: 7px; min-width: 858px; }
+  .week-board .day-cell { padding-inline: 6px; }
+  .card.day { padding: 10px 9px; }
+  .day-date { gap: 5px; }
+  aside { padding: 0 16px; width: 235px; }
+  main { padding-inline: 20px; }
+}
+@media (max-height: 800px) {
+  .brand,.toolbar { min-height: 68px; height: 68px; }
+  .filters { min-height: 56px; }
+  .mini-grid { row-gap: 1px; }
+  .mini-grid button span { line-height: 25px; width: 25px; }
+  .mini { padding-bottom: 12px; }
+  .card.pool { padding-block: 7px; gap: 4px 7px; }
+  .settings,.bin-entry { margin-block: 6px; }
+  .day-cell header { height: 46px; }
+  .card.day { gap: 7px; }
+}
+@media (max-width: 1120px) {
+  .mobile { display: inline-flex; }
+  .desktop,aside { display: none; }
+  .drawer aside { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 7; width: min(300px,87vw); }
+  .scrim { display: block; position: fixed; inset: 0; background: #15241c55; border-radius: 0; z-index: 6; }
+}
+@media (max-width: 900px) {
+  .toolbar { gap: 8px; }
+  .today-button { margin-left: 0; }
+  h1 { font-size: 20px; }
+  .week-board { min-width: 1036px; }
+  .month-board .day-cell { padding-inline: 3px; }
+  .card.month { gap: 4px; padding-inline: 4px; }
+}
+@media (max-width: 720px) {
+  main { padding: 0 12px 14px; }
+  .toolbar { height: 64px; gap: 6px; }
+  .arrows { gap: 0; }
+  .arrows .icon { width: 23px; }
+  .toolbar .mobile { width: 23px; }
+  h1 { font-size: 17px; white-space: nowrap; }
+  .toolbar .primary { height: 32px; width: 32px; padding: 0; }
+  .toolbar .primary span,.view-switch svg,.visibility span,.goals-button span { display: none; }
+  .view-switch { padding: 3px; }
+  .view-switch button { font-size: 12px; height: 26px; padding: 0 7px; }
+  .today-button { font-size: 12px; padding: 0 7px; height: 30px; }
+  .filters { min-height: 54px; gap: 2px; }
+  .filters button { font-size: 12px; padding: 0 7px; gap: 4px; }
+  .filters i { width: 6px; height: 6px; }
+  .week-board { min-width: max(1050px,310%); gap: 8px; }
+  .week-board .day-cell { padding: 0 8px; }
+  .card.day { padding: 12px; }
+  .month-board .day-cell { min-height: 75px; padding: 2px; }
+  .month-board header { height: 26px; justify-content: center; }
+  .month-board .plus,.month .tick { display: none; }
+  .card.month { display: block; padding: 2px; }
+  .month .card-title { font-size: 10px; width: 100%; }
+  .dialog-inner { padding: 18px; }
+  .dates,.choices { flex-wrap: wrap; gap: 5px; }
+  .field button { padding: 0 7px; }
+  .dates .picker-trigger { flex-basis: 100%; }
+}
+@media (max-width: 390px) {
+  .toolbar { gap: 3px; }
+  .toolbar h1 { font-size: 15px; }
+  .view-switch button,.filters button { padding-inline: 4px; }
+}
+@media (max-width: 345px) {
+  .toolbar { gap: 2px; }
+  .toolbar .today-button { padding-inline: 3px; }
+  .toolbar .view-switch button { padding-inline: 2px; }
+  .toolbar .primary { width: 28px; }
+}
+@media (max-height: 600px) {
+  .mini { display: none; }
+}
+.dragging .toast { pointer-events: none; }
+.month-board .day-cell { cursor: cell; }
+.day-cell.today .day-date b { width: auto; min-width: 29px; padding: 0 5px; border-radius: 18px; }
+.month-board .day-cell.today .day-date b { min-width: 24px; }
+@media (max-width: 1120px) {
+  .dragging .drawer aside { transform: translateX(-105%); pointer-events: none; }
+  .dragging .scrim { display: none; }
+  .dragging .toolbar .mobile { background: var(--wash); color: var(--accent); }
+}
+@media (pointer: coarse) {
+  .card .grip { width: 27px; height: 36px; padding: 6px 4px; margin-inline: -5px; }
+  .day .tag,.detail .tag { padding-block: 6px; margin-block: -6px; }
+  .day .tag:before,.detail .tag:before {
+    content: ""; flex: none; width: 8px; height: 12px; background: radial-gradient(circle, currentColor 1px,transparent 1.4px) 0 0 / 4px 4px; opacity: .6;
+  }
+  .tick { width: 21px; height: 21px; }
+}

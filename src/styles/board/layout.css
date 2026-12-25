@@ -1,0 +1,59 @@
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 clamp(22px,2.3vw,44px) 26px; }
+.toolbar { flex-shrink: 0; height: 84px; gap: 16px; }
+.toolbar .icon { color: #414947; }
+.arrows { gap: 3px; }
+.arrows svg { width: 18px; height: 18px; }
+.today-button { border: 1px solid #e1e5e3; height: 32px; font-size: 13px; padding: 0 13px; margin-left: -8px; }
+.view-switch { margin-left: auto; padding: 4px; background: #f1f3f2; border-radius: 10px; }
+.view-switch button { color: #697271; height: 30px; font-size: 13px; font-weight: 500; padding: 0 13px; border-radius: 7px; }
+.view-switch button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 1px 5px #202e2421; font-weight: 600; }
+.view-switch svg { width: 16px; height: 16px; }
+.filters { min-height: 62px; gap: 5px; color: #63706b; font-size: 13px; }
+.filters button { height: 30px; padding: 0 12px; gap: 7px; }
+.filter-options { display: flex; gap: inherit; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.filter-options button:focus-visible { outline-offset: -2px; }
+.filters .undo { padding: 0; margin-left: auto; }
+.filters .visibility { padding-right: 6px; }
+.filters button[aria-pressed=true] { color: var(--accent); background: var(--wash); font-weight: 600; }
+.filters i,.choices i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.fun { --color: #b53f77; --dot: #e983ae; --tint: #ffe9f3; }
+.teal { --color: #18788c; --dot: #55bcd0; --tint: #e0f6fa; }
+.coral { --color: #b84940; --dot: #ee796e; --tint: #ffe9e5; }
+.gold { --color: #936700; --dot: #e4b633; --tint: #fff4cc; }
+.work { --color: #4d6ac8; --dot: #799aff; --tint: #eaf0ff; }
+.study { --color: #8357be; --dot: #aa82e8; --tint: #f2ebfd; }
+.health { --color: #218461; --dot: #53bf93; --tint: #e1f5eb; }
+.life { --color: #b66b24; --dot: #f5a558; --tint: #fff0de; }
+
+.board-scroll { flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: #c9d2cc transparent; }
+.week-board,.month-board { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-height: 100%; }
+.week-board { gap: clamp(8px,.8vw,16px); min-width: 924px; }
+.week-board .day-cell { position: relative; isolation: isolate; background: #f6f7f7; border-radius: 13px; padding: 0 8px 10px; }
+.week-board .day-cell.today { background: var(--pale); box-shadow: inset 0 0 0 1px var(--active-border); }
+.past-day-shade {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+  --dot-ink: color-mix(in srgb, var(--accent) 13%, transparent);
+  --screen: radial-gradient(circle, var(--dot-ink) .8px, transparent 1.3px);
+  background:
+    var(--screen) 0 0 / 10px 10px, var(--screen) 5px 5px / 10px 10px,
+    repeating-linear-gradient(135deg, transparent 0 32px, #ffffff60 32px 34px,
+      transparent 34px 38px, #ffffff60 38px 39px, #ffffff12 39px 68px),
+    color-mix(in srgb, var(--meter) 8%, transparent);
+}
+.day-cell:is([data-over],:has(:focus-visible)) .past-day-shade { opacity: .25; }
+@media (hover: hover) {
+  .day-cell:hover .past-day-shade { opacity: .25; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .past-day-shade { animation: shade-day .36s ease-in-out backwards; transition: opacity .18s; }
+  @keyframes shade-day {
+    from { clip-path: polygon(0 0, 0 0, -40% 100%, 0 100%); }
+    to { clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%); }
+  }
+}
+.day-cell header { justify-content: space-between; height: 58px; padding-left: 4px; }
+.day-date { gap: 8px; color: #545d5a; font-size: 14px; font-weight: 500; }
+.day-date b { font-size: 17px; line-height: 29px; min-width: 24px; color: #242b29; }
+.today .day-date { color: var(--accent); font-weight: 650; }
+.today .day-date b { width: 29px; border-radius: 50%; font-size: 15px; }
+.plus { width: 24px; color: #929a96; }

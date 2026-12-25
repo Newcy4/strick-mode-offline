@@ -1,0 +1,57 @@
+.slot { position: relative; }
+.slot + .slot { margin-top: 9px; }
+.card { display: grid; position: relative; align-items: center; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--tint); border-radius: 10px; transition: box-shadow .15s, transform .15s; }
+.card:hover { box-shadow: 0 3px 8px #223b3220; transform: translateY(-1px); }
+.card.day,.card.detail { padding: 12px; gap: 10px 3px; grid-template-columns: minmax(0,1fr) auto; }
+.tag,.duration { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.tag { grid-area: 1 / 1; color: var(--color); font-weight: 550; }
+.tag { min-width: 0; }
+.tag span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag svg { width: 14px; height: 14px; stroke-width: 2; }
+.duration { grid-area: 3 / 1 / 4 / -1; color: #67716f; font-size: 12px; }
+.duration svg,.card-marks svg { width: 13px; height: 13px; }
+.card-title { grid-area: 2 / 1 / 3 / -1; justify-content: flex-start; cursor: inherit; display: block; text-align: left; white-space: normal; line-height: 1.48; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.tick { position: relative; grid-area: 1 / 2; color: transparent; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--dot); background: #ffffff87; }
+/* Extend the hit area into the gaps without covering adjacent titles or actions. */
+.tick::before { content: ""; position: absolute; inset: -10px; }
+.month .tick::before { inset: -6px; }
+.detail .tick::before { inset: -10px -10px -7px -4px; }
+.linked .tick::before { inset-block: 0; height: 35px; margin-block: auto; }
+.tick svg { width: 12px; height: 12px; stroke-width: 3; }
+.tick:hover { color: var(--color); }
+.done .tick { background: var(--color); color: white; border-color: var(--color); }
+.done .card-title { color: #78827e; text-decoration: line-through; }
+.done:not(.source) { opacity: .75; }
+@media (prefers-reduced-motion: no-preference) {
+  .card:not(.source) { transition: box-shadow .15s, transform .15s, opacity .26s ease; }
+  .tick { transition: background-color .16s, border-color .16s, color .12s; }
+  .tick[aria-pressed=false]:hover { border-color: var(--color); background: color-mix(in srgb, var(--dot) 20%, white); }
+  /* Animate the glyph and the halo, leaving the hit area stationary. */
+  .tick svg { stroke-dasharray: 28; stroke-dashoffset: 28; transform: scale(.6); transition: stroke-dashoffset .14s, transform .14s; }
+  .tick[aria-pressed=true] svg {
+    stroke-dashoffset: 0; transform: scale(1);
+    transition: stroke-dashoffset .21s ease-out 35ms, transform .32s cubic-bezier(.2,1.8,.4,1);
+  }
+  .tick::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--dot);
+    pointer-events: none; opacity: .5;
+  }
+  .tick[aria-pressed=true]::after {
+    transform: scale(1.95); opacity: 0;
+    transition: transform .38s cubic-bezier(.2,.7,.3,1), opacity .38s ease-out;
+  }
+  .card-title,.linked-title { text-decoration: line-through transparent; transition: color .24s, text-decoration-color .2s, background .14s; }
+  .done .card-title,.linked .tick[aria-pressed=true]+button { transition-delay: 60ms; }
+  [data-hide-done] .done,.done[data-leaving] { animation: finish-task .42s ease-in forwards; }
+  @keyframes finish-task { 0%, 55% { opacity: 1; } to { opacity: 0; } }
+}
+.card.pool { background: white; border: 1px solid #e4e8e5; padding: 11px 9px; gap: 7px 10px; grid-template-columns: auto auto 1fr; box-shadow: 0 1px 3px #223b3206; }
+.pool:hover { border-color: var(--active-border); }
+.grip { grid-area: 1 / 1 / 3; color: #acb3b0; width: 15px; height: 20px; }
+.pool .card-title { grid-area: 1 / 2 / 2 / -1; font-weight: 550; }
+.pool .tag { grid-area: 2 / 2; }
+.pool .duration { grid-area: 2 / 3; color: #808986; }
+.add-here { width: 100%; height: 36px; margin-top: 8px; color: #929b97; font-size: 13px; }
+.add-here svg { width: 15px; height: 15px; }
+.add-here:hover { background: var(--wash); color: var(--accent); }
+.empty { font-size: 13px; text-align: center; padding: 22px 0; color: var(--muted); }

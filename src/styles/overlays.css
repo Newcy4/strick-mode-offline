@@ -1,0 +1,24 @@
+body.dragging,body.dragging * { cursor: grabbing !important; user-select: none; }
+.source { opacity: .35; }
+.ghost { position: fixed; z-index: 20; transform: translate(-30%,-55%) rotate(-3deg); width: 154px; padding: 18px 14px; pointer-events: none; border-radius: 11px; font-weight: 600; background: var(--tint); box-shadow: 0 12px 30px #1f332638; overflow-wrap: anywhere; }
+[data-zone][data-over],.day-cell[data-zone][data-over] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--outline); }
+.insert { height: 0; position: relative; z-index: 2; }
+.insert:before { position: absolute; content: ''; left: 1px; right: 1px; top: -6px; height: 3px; background: var(--accent); border-radius: 4px; }
+.slot + .insert:before { top: 3px; }
+.toast { position: fixed; z-index: 9; bottom: 30px; max-width: 90%; left: 50%; transform: translateX(-50%); box-shadow: 0 5px 24px #18241e24; display: flex; align-items: center; gap: 18px; border-radius: 11px; padding: 12px 18px; color: white; background: var(--heading); }
+.toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast button { color: var(--banner); font-weight: 600; }
+dialog { color: inherit; width: min(460px,94vw); padding: 0; border: 0; border-radius: 20px; box-shadow: 0 18px 66px #10291e26; }
+dialog::backdrop { background: #17262055; backdrop-filter: blur(3px); }
+.anchored-dialog {
+  position: fixed; inset: auto; margin: 0; width: 314px; border-radius: 15px;
+  border: 1px solid var(--line); box-shadow: 0 12px 42px #15241e22, 0 2px 8px #15241e12;
+}
+.anchored-dialog::backdrop { background: transparent; backdrop-filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .anchored-dialog[open] { animation: show-popover .14s ease-out; }
+  @keyframes show-popover { from { opacity: 0; transform: translateY(3px); } }
+}
+.dialog-inner { padding: 24px; }
+.dialog-inner header { justify-content: space-between; margin-bottom: 20px; }
+.dialog-inner h2 { font-size: 19px; }

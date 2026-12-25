@@ -1,0 +1,37 @@
+.goal-name { display: flex; gap: 10px; }
+.goal-name .goal-icon,.picker-title .goal-icon { width: 44px; height: 44px; border-radius: 12px; }
+button.goal-icon:hover,button.goal-icon[aria-expanded=true] { box-shadow: 0 0 0 2px var(--outline); }
+.goal-symbol { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 6px; font-size: 13px; line-height: 1; color: var(--color); background: var(--tint); }
+.goal-symbol svg { width: 14px; height: 14px; }
+.goal-icon .goal-symbol { width: 100%; height: 100%; font-size: 18px; border-radius: inherit; }
+.goal-name .goal-symbol,.picker-title .goal-symbol { font-size: 25px; }
+.goal-name .goal-icon svg,.picker-title .goal-icon svg { width: 23px; height: 23px; }
+.progress .goal-symbol svg,.stat-goals .goal-symbol svg { color: var(--color); }
+.card-marks .goal-symbol { width: 15px; height: 15px; font-size: 12px; border-radius: 4px; }
+.icon-picker {
+  width: min(376px,calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px);
+  position: fixed; inset: auto; margin: 0; border: 1px solid #e1eae5;
+  border-radius: 17px; box-shadow: 0 12px 45px #172e2330,0 2px 6px #172e230a;
+  color: #242b29; overscroll-behavior: contain; font-size: 14px;
+}
+.icon-picker::backdrop { background: #1835220d; backdrop-filter: none; }
+.icon-picker>div { padding: 16px; }
+.picker-title,.picker-actions { display: flex; align-items: center; gap: 12px; }
+.picker-title strong { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: 16px; }
+.picker-search { display: flex; align-items: center; gap: 6px; background: var(--soft); border-radius: 9px; color: #818a85; padding: 0 10px; }
+.picker-search:focus-within { box-shadow: 0 0 0 2px var(--active-border); }
+.picker-search input { outline: none; border: 0; background: transparent; color: #27322d; padding-inline: 0; }
+.picker-body { display: grid; grid-template-columns: 54px 1fr; margin: 14px 0; gap: 10px; height: clamp(156px,36dvh,246px); }
+.picker-tabs,.picker-grid { overflow: auto; min-height: 0; scrollbar-width: thin; overscroll-behavior: contain; }
+.picker-tabs button { width: 100%; font-size: 13px; height: 32px; color: #69736f; margin-bottom: 3px; }
+.picker-tabs button[aria-pressed=true] { color: var(--accent); background: var(--wash); font-weight: 650; }
+.picker-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-content: start; gap: 6px 3px; padding-inline: 2px; }
+.picker-grid button { display: flex; flex-direction: column; gap: 4px; height: 72px; font-size: 11px; color: #626e67; }
+.picker-grid button span { background: var(--soft); border-radius: 12px; display: grid; place-items: center; width: 42px; height: 42px; font-size: 23px; line-height: 1; }
+.picker-grid button:hover span,.picker-tabs button:hover { background: var(--wash); }
+.picker-grid button[aria-pressed=true] span { box-shadow: inset 0 0 0 2px var(--accent); background: var(--wash); }
+.picker-grid p { grid-column: 1/-1; padding: 35px 10px; text-align: center; color: var(--muted); line-height: 1.7; font-size: 13px; }
+.picker-grid button:focus-visible,.picker-tabs button:focus-visible { outline-offset: -2px; }
+.picker-actions { border-top: 1px solid var(--line); padding-top: 12px; justify-content: space-between; }
+.picker-actions button { height: 34px; font-size: 13px; }
+.picker-actions .quiet { margin: 0; padding: 0 6px; color: #68716f; }
