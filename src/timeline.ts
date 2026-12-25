@@ -5,11 +5,6 @@ export const step = 15
 export type Gesture = { kind: 'move' | 'resize' | 'create'; origin: number }
 type Plan = { plannedStart: string; minutes: number }
 
-export function minuteAt(grid: HTMLElement, y: number) {
-  const rect = grid.getBoundingClientRect()
-  return (y - rect.top) / rect.height * dayMinutes
-}
-
 export function range(start: number, minutes: number) {
   if (!minutes) return clock(start) + ' 起'
   const end = start + minutes

@@ -31,7 +31,7 @@ import { DayView } from '../DayView'
 import { applySchedule, type ScheduleResult } from '../autoSchedule'
 import { boardData } from './boardData'
 import { taskDrop } from './taskDrop'
-import { useDrag } from '../drag'
+import { useTaskDrag } from '../board/useTaskDrag'
 import { useTheme } from '../Theme'
 import { useTaskOrder } from '../preferences'
 import { useTaskMotion } from '../useTaskMotion'
@@ -281,7 +281,7 @@ export function App() {
       setTimeout(() => setFinishing(items => items.filter(item => item !== task)), 420)
     }
   }
-  const { drag, start } = useDrag<Task>((task, target, gesture) => {
+  const { drag, start } = useTaskDrag((task, target, gesture) => {
     const result = taskDrop(viewData, task, target, today, gesture)
     if (!result) return
     if (result.kind === 'blocked') return notify('已推迟的任务不能移到今天之前', false)

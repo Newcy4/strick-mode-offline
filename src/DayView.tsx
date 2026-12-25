@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Clock3, Crosshair, GripVertical, History, LockKeyhole, Maximize, Minimize, Minus, Plus } from 'lucide-react'
 import type { CategoryOption } from './categories'
 import { DeferButton, type DeferTarget } from './Deferral'
-import type { useDrag } from './drag'
+import { minuteAt, type useTaskDrag } from './board/useTaskDrag'
 import { prioritySurface } from './Priority'
 import { ScheduleButton, type ScheduleProps } from './ScheduleButton'
 import { TaskTick, TimeButton, timeDescription, type TimeTarget } from './TaskTime'
-import { type Gesture, layout, minuteAt, planAt, range, slot, step, timelineTime } from './timeline'
+import { type Gesture, layout, planAt, range, slot, step, timelineTime } from './timeline'
 import { priorityNames, type Task } from './domain/model'
 import { clock, dayMinutes, duration, minutesOf } from './domain/date'
 
-type DayProps = ReturnType<typeof useDrag<Task>> & {
+type DayProps = ReturnType<typeof useTaskDrag> & {
   date: string
   today: string
   tasks: Task[]
