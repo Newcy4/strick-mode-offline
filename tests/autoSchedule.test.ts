@@ -175,19 +175,20 @@ test('保留原位可能引起连续冲突，最终不会挤占任何原位，�
   equal(unchanged.unchanged, 1)
 })
 
-test('已完成任务只按实录上轴，未完成按计划，补记前不占用计划时段', () => {
+test('已完成任务补记前保留预计时段，补记后改用实际时段', () => {
   const actual = { start: '10:05', end: '10:13', nextDay: false }
   const tasks = [
     task('已完成', { done: true, plannedStart: '09:00', actual }),
     task('无计划', { done: true, actual: { ...actual, start: '10:13', end: '10:30' } }),
+    task('无计划无实录', { done: true }),
     task('待补记', { done: true, plannedStart: '09:30' }),
     task('未完成', { plannedStart: '11:00', actual }),
   ]
   deepEqual(layout(tasks).map(e => [e.task.id, e.start, e.minutes, e.columns]), [
-    ['已完成', 605, 8, 1], ['无计划', 613, 17, 1], ['未完成', 660, 30, 1],
+    ['待补记', 570, 30, 1], ['已完成', 605, 8, 1], ['无计划', 613, 17, 1], ['未完成', 660, 30, 1],
   ])
   const result = scheduleDay([...tasks, task('a', { minutes: 60 }), task('b')], date, 'all', defaultRules, at('08:00'))
-  deepEqual([...result.starts], [['a', '09:00'], ['b', '10:30']])
+  deepEqual([...result.starts], [['a', '14:00'], ['b', '09:00']])
 })
 
 test('实际跨午夜的任务占用次日开头', () => {

@@ -60,8 +60,8 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
   const current = date === today
   const waiting = tasks.filter(t => !timelineTime(t) || t.cancellation || nextById.has(t.id))
   const events = layout(tasks.filter(t => !t.cancellation && !nextById.has(t.id)))
-  const planned = events.reduce((sum, e) => sum + (e.task.done ? 0 : e.minutes), 0)
-  const actual = events.reduce((sum, e) => sum + (e.task.done ? e.minutes : 0), 0)
+  const planned = events.reduce((sum, e) => sum + (e.isActual ? 0 : e.minutes), 0)
+  const actual = events.reduce((sum, e) => sum + (e.isActual ? e.minutes : 0), 0)
   const preview = drag && !blocked && drag.target?.minute !== undefined
     ? planAt(drag.task, drag.target.minute, drag.gesture) : undefined
   const from = preview && minutesOf(preview.plannedStart)
@@ -169,7 +169,7 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
           return <article key={task.id} {...appearance(task)} {...prioritySurface(task.priority)} onPointerDown={task.done ? undefined : e => start(e, task)}>
             {!task.done && <GripVertical />}
             <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
-            {task.done ? <small>待补记</small> : !!task.minutes && <small>{task.minutes} 分</small>}
+            {!!task.minutes && <small>{task.minutes} 分</small>}
             {actions(task)}
           </article>
         })}
@@ -210,12 +210,12 @@ export function DayView({ date, today, tasks, schedule, draft, nextById, categor
               <time>{clock(minute)}</time>}
           </div>)}
           <div className="day-events">
-            {events.map(({ task, start: minute, end, minutes, column, columns }) => <article key={task.id} {...appearance(task)}
+            {events.map(({ task, start: minute, end, minutes, isActual, column, columns }) => <article key={task.id} {...appearance(task)}
               style={{ ...blockStyle(minute, end - minute), left: column / columns * 100 + '%', width: 100 / columns + '%' }}
               onPointerDown={task.done ? undefined : e => begin(e, task, 'move')}>
               <div className="day-event" {...prioritySurface(task.priority)}>
                 <button className="day-name" aria-description={task.priority && priorityNames[task.priority]}>{task.title}</button>
-                <time>{task.done && '实际 '}{range(minute, minutes)}</time>
+                <time>{isActual && '实际 '}{range(minute, minutes)}</time>
                 <small>{categoryFor(task.category).label}</small>
                 {actions(task)}
                 {!task.done && <span className="day-resize" title="拖动调整预计用时" aria-hidden="true"
