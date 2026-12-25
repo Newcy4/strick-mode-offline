@@ -1,6 +1,6 @@
 .toolbar h1 small { color: var(--muted); font-size: .65em; margin-left: .65em; font-weight: 500; }
 .daily {
-  display: flex; flex-direction: column; min-height: 0; flex: 1;
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1; container: daily / inline-size;
   font-variant-numeric: tabular-nums; --gutter: 68px;
 }
 .daily article,.time-grid {
@@ -175,9 +175,8 @@
 @media (max-width: 900px) {
   .toolbar .day-year { display: none; }
 }
-@media (max-width: 720px) {
-  .daily { --gutter: 48px; }
-  .day-timeline { --controls: 48px; }
+@container daily (max-width: 720px) {
+  .day-timeline { --gutter: 48px; --controls: 48px; }
   .day-zoom,.day-fit { right: 8px; }
   .day-zoom { flex-direction: column; }
   .day-zoom output { font-size: 11px; width: 32px; }
@@ -189,9 +188,12 @@
   .day-preview { gap: 5px; padding-inline: 12px 6px; }
   .day-preview span { font-size: 11px; }
 }
-@media (max-width: 510px) {
+@container daily (max-width: 510px) {
   .day-heading { gap: 5px; }
   .day-heading>button { padding-inline: 5px; }
+  .day-chips .day-name { max-width: 35cqw; }
+}
+@media (max-width: 510px) {
   .toolbar .view-switch span span { display: none; }
   .toolbar .view-switch button { min-width: 29px; padding: 0; }
 }

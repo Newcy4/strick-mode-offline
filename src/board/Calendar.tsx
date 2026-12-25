@@ -31,7 +31,7 @@ export function MiniCalendar({ today, cursor, navigate, zone, view }: CalendarPr
       {monthOf(month).map(date => <button key={date} data-zone={'mini-' + date} data-date={date}
         className={[
           date.slice(0, 7) !== month.slice(0, 7) && 'outside',
-          view === 'week' && week.includes(date) && 'in-week',
+          (view === 'week' || view === 'split') && week.includes(date) && 'in-week',
           today === date && 'today', date === cursor && 'current',
           zone === 'mini-' + date && 'over',
         ].filter(Boolean).join(' ')}

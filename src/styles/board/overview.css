@@ -1,4 +1,19 @@
 /* Overview */
+.week-banner { flex: none; display: grid; grid-template-rows: 1fr; }
+.week-banner[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.week-banner>div { min-height: 0; overflow: clip; }
+/* Let the expanded goal list float above the board. */
+.week-banner:not([inert])>div:has(.goal-line:nth-child(4)) { overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .week-banner { transition: grid-template-rows .25s cubic-bezier(.2,.75,.3,1), opacity .2s, visibility .25s; }
+}
+.filters .board-switch {
+  flex: none; width: auto; border: 0; border-radius: var(--control-radius); padding-block: 0;
+  margin: 0; white-space: nowrap;
+}
+.filters .board-switch i { width: 30px; height: 18px; padding: 2px; }
+.filters .board-switch i::before { width: 14px; height: 14px; }
+.filters .board-switch[aria-checked=true] i::before { transform: translateX(12px); }
 .progress {
   flex: none; height: 104px; padding-inline: 2.3%; border-radius: 15px;
   color: var(--heading); background-size: 44% 100%;
@@ -121,4 +136,3 @@
   .filters button { padding-inline: 3px; }
   .progress { gap: 3px 9px; padding-inline: 8px; }
 }
-@media (max-height: 600px) { .progress { display: none; } }

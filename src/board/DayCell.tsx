@@ -18,18 +18,20 @@ type Props = DayContent & {
   cursor: string
   today: string
   weekly: boolean
+  split: boolean
   outside: boolean
   shadeIndex?: number
   open: (date: string) => void
 }
 
-export function DayCell({ date, cursor, today, weekly, outside, shadeIndex, tasks, add, open, zone, line, card }: Props) {
+export function DayCell({ date, cursor, today, weekly, split, outside, shadeIndex, tasks, add, open, zone, line, card }: Props) {
   const name = (weekly ? 'day' : 'month') + date
   const shown = weekly ? tasks : tasks.slice(0, 3)
   return <section {...zone(name, date)} className={'day-cell' + (today === date ? ' today' : '') + (outside ? ' outside' : '')}
     onClick={e => { if (!weekly && e.target === e.currentTarget) add(date) }}>
     <header>
-      <button className="day-date" onClick={() => open(date)} title="查看当天安排">
+      <button className="day-date" onClick={() => open(date)} aria-pressed={split ? date === cursor : undefined}
+        title={split ? '在左侧查看当天安排' : '查看当天安排'}>
         {weekly && <span>周{weekdays[weekday(date)]}</span>}
         <b>{weekly && monthNumber(date) !== monthNumber(cursor) ? monthNumber(date) + '/' : ''}{dayNumber(date)}</b>
       </button>

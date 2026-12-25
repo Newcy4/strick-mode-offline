@@ -11,12 +11,14 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 
 .filters { min-height: 62px; gap: 5px; color: #63706b; font-size: 13px; }
 .filters button { height: 30px; padding: 0 12px; gap: 7px; }
 .filter-options { display: flex; gap: inherit; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.filter-options button { flex: none; }
 .filter-options button:focus-visible { outline-offset: -2px; }
 .filters .undo { padding: 0; margin-left: auto; }
 .filters .visibility { padding-right: 6px; }
 .filters button[aria-pressed=true] { color: var(--accent); background: var(--wash); font-weight: 600; }
 .filters i,.choices i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
 
+.board-panes { display: flex; flex: 1; min-height: 0; }
 .board-scroll { flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 .week-board,.month-board { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-height: 100%; }
 .week-board { gap: clamp(8px,.8vw,16px); min-width: 924px; }

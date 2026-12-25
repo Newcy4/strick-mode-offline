@@ -28,6 +28,7 @@ export function taskDrop(board: ReturnType<typeof boardData>, task: Task, target
   if (!canSchedule(task, date, today)) return { kind: 'blocked' }
 
   if (minute !== undefined || zone === 'untimed') {
+    if (task.done) return
     const plan = minute === undefined ? { plannedStart: undefined, minutes: task.minutes } : planAt(task, minute, gesture)
     if (gesture?.kind === 'create') return { kind: 'create', draft: { ...task, ...plan } }
     if (date === task.date && task.plannedStart === plan.plannedStart && task.minutes === plan.minutes) return

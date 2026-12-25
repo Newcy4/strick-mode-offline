@@ -30,10 +30,10 @@ export function boardData(stored: Planner, options: BoardOptions) {
   const category = findCategory(categories, filter)?.id ?? 'all'
   const categoryFor = (id: Category) => findCategory(categories, id) ?? categories[0]
   const week = weekOf(cursor)
-  const weekly = view === 'week'
-  const daily = view === 'day'
+  const weekly = view === 'week' || view === 'split'
+  const daily = view === 'day' || view === 'split'
   const dates = view === 'month' ? monthOf(cursor) : week
-  const isInPeriod = (date: string) => daily ? date === cursor : weekly ? week.includes(date) : date.slice(0, 7) === cursor.slice(0, 7)
+  const isInPeriod = (date: string) => weekly ? week.includes(date) : daily ? date === cursor : date.slice(0, 7) === cursor.slice(0, 7)
 
   // Only a user action may commit the instances generated for this period.
   const projected = project(stored, dates)

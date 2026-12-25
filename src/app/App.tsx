@@ -3,10 +3,12 @@ import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'l
 import { DayCell, DayDetail } from '../board/DayCell'
 import { TaskCard, type CardMode } from '../board/TaskCard'
 import {
-  canSchedule, changeTaskPlan, restoreCancelled, saveTask, setCompletion, type PlanChange, type View,
+  canSchedule, changeTaskPlan, restoreCancelled, saveTask, setCompletion, type PlanChange,
 } from '../domain/planner'
 import { categoryActions, goalActions } from './managementActions'
 import { useBoardShortcuts } from './useBoardShortcuts'
+import { useBoardView } from './useBoardView'
+import { BoardSwitch } from '../components/BoardSwitch'
 import { SettingsDialog } from '../settings/SettingsDialog'
 import { Editor } from '../editor/Editor'
 import { PoolList } from '../board/PoolList'
@@ -30,7 +32,7 @@ import { boardData } from '../board/boardData'
 import { taskDrop } from '../board/taskDrop'
 import { useTaskDrag } from '../board/useTaskDrag'
 import { useTheme } from '../settings/Theme'
-import { useTaskOrder } from '../storage/preferences'
+import { usePreference, useTaskOrder } from '../storage/preferences'
 import { useTaskMotion } from '../board/useTaskMotion'
 import { TimePopover, type TimeTarget } from '../tasks/TaskTime'
 import type { ActualTime, Category, Planner, Task, WeeklyRule } from '../domain/model'
@@ -47,11 +49,15 @@ export function App() {
   const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
-  const [view, setView] = useState<View>('week')
+  const { view, setView, canSplit, drawerMode } = useBoardView()
+  const split = view === 'split'
+  const summary = usePreference<'shown' | 'hidden'>('strick-mode.week-summary', 'shown', v => v === 'shown' || v === 'hidden')
+  const showSummary = summary.value === 'shown'
   const [filter, setCategory] = useState<Category | 'all'>('all')
   const [hideDone, setHideDone] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const [drawer, setDrawer] = useState(false)
+  const [drawerOpen, setDrawer] = useState(false)
+  const drawer = drawerMode && drawerOpen
   // The editor, goals and repeat manager can open over a day detail.
   const [panel, setPanel] = useState<BoardPanel>()
   const detail = typeof panel === 'object' ? panel.date : undefined
@@ -112,6 +118,12 @@ export function App() {
   function navigate(date: string) {
     setCursor(date)
     setDrawer(false)
+    // Keep adjacent columns stationary when picking a different day in the visible week.
+    if (split && date !== cursor && week.includes(date)) {
+      const day = board.current?.querySelector<HTMLElement>('[data-date="' + date + '"]')
+      day?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      return
+    }
     board.current?.scrollTo(0, 0)
     requestAnimationFrame(() => {
       const container = board.current
@@ -123,6 +135,7 @@ export function App() {
     })
   }
   useEffect(() => { if (weekly) navigate(cursor) }, [view])
+  useEffect(() => { if (!drawerMode) setDrawer(false) }, [drawerMode])
   function commit(next: Planner, text: string) {
     planner.commit(next)
     notify(text)
@@ -172,7 +185,7 @@ export function App() {
     setGoalPanel(undefined)
     closePanel()
     if ('days' in rule.schedule) setDrawer(false)
-    else if (window.matchMedia('(max-width: 1120px)').matches) setDrawer(true)
+    else if (drawerMode) setDrawer(true)
     else setCollapsed(false)
     if ('count' in rule.schedule) {
       requestAnimationFrame(() => document.querySelector('.pool-list')?.scrollTo(0, 0))
@@ -254,7 +267,7 @@ export function App() {
       if (!isInPeriod(date) || (weekly && board.current && board.current.scrollWidth > board.current.clientWidth)) navigate(date)
     } else {
       setCollapsed(false)
-      if (window.matchMedia('(max-width: 1120px)').matches) setDrawer(true)
+      if (drawerMode) setDrawer(true)
       requestAnimationFrame(() => document.querySelector('.pool-list')?.scrollTo(0, 0))
     }
   }
@@ -334,7 +347,8 @@ export function App() {
     </div>
   }
 
-  return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
+  return <div data-theme={appearance.theme} data-drawer-mode={drawerMode || undefined}
+    className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
     <Sidebar collapseSidebar={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
       trashCount={stored.trash?.length ?? 0} openSettings={() => setPanel('settings')}
@@ -354,15 +368,19 @@ export function App() {
     </Sidebar>
 
     <main>
-      <Toolbar {...{ view, setView, cursor, today, navigate, collapsed }}
+      <Toolbar {...{ view, setView, canSplit, cursor, today, navigate, collapsed }}
         openDrawer={() => setDrawer(true)} expand={() => setCollapsed(false)}
         dragging={!!drag} overShortcut={target?.zone === 'pool-shortcut'} add={() => add(cursor)} />
       {storageError && <p role="alert">{planner.unreadable
         ? '无法读取本地数据，当前改动不会自动保存。请先在看板设置中导出本地原始数据。'
         : '无法保存到浏览器，请先在看板设置中导出任务。'}</p>}
-      {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
-        draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
-        openGoals={id => setGoalPanel({ id })} openDay={openDetail} drop={id => zone('goal:' + id, '')} />}
+      {weekly && <div className="week-banner" inert={!showSummary}>
+        <div>
+          <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
+            draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
+            openGoals={id => setGoalPanel({ id })} openDay={openDetail} drop={id => zone('goal:' + id, '')} />
+        </div>
+      </div>}
       <nav className="filters">
         <div className="filter-options">
           <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
@@ -370,23 +388,29 @@ export function App() {
             onClick={() => setCategory(c.id)}><i />{c.label}</button>)}
         </div>
         <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!canUndo} onClick={undo}><Undo2 /></button>
+        {weekly && <BoardSwitch checked={showSummary} toggle={() => summary.choose(showSummary ? 'hidden' : 'shown')}>
+          周总结<i aria-hidden="true" />
+        </BoardSwitch>}
         <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
         <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setPanel('statistics')}><ChartColumn /><span>统计</span></button>
         <button className="visibility" aria-pressed={hideDone} title={hideDone ? '显示已完成' : '隐藏已完成'} onClick={() => setHideDone(!hideDone)}>
           {hideDone ? <EyeOff /> : <Eye />}<span>{hideDone ? '显示已完成' : '隐藏已完成'}</span>
         </button>
       </nav>
-      {daily ? <DayView date={cursor} today={today} tasks={dayTasks(cursor)} draft={newTask(cursor)}
-        schedule={{ active: scheduleTasks, categories, filter: category, apply: schedule }}
-        {...{ nextById, categoryFor, toggle, start, drag }} edit={edit} record={recordTime} defer={setDeferring}
-        overUntimed={target?.zone === 'untimed'} blocked={!!blocked} /> :
-        <div className="board-scroll" data-scroll ref={board}>
+      <div className={split ? 'board-panes split' : 'board-panes'}>
+        {daily && <DayView date={cursor} today={today} tasks={dayTasks(cursor)} draft={newTask(cursor)}
+          schedule={{ active: scheduleTasks, categories, filter: category, apply: schedule }}
+          {...{ nextById, categoryFor, toggle, start, drag }} edit={edit} record={recordTime} defer={setDeferring}
+          overUntimed={target?.zone === 'untimed'} blocked={!!blocked} />}
+        {view !== 'day' && <div className="board-scroll" data-scroll ref={board}>
           <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
             {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
             {dates.map((date, index) => <DayCell key={date} date={date} outside={!weekly && !isInPeriod(date)} tasks={dayTasks(date)}
-              shadeIndex={index < todayColumn ? index : undefined} {...{ cursor, today, weekly, add, zone, line, card }} open={openDetail} />)}
+              shadeIndex={index < todayColumn ? index : undefined} {...{ cursor, today, weekly, split, add, zone, line, card }}
+              open={split ? navigate : openDetail} />)}
           </div>
         </div>}
+      </div>
     </main>
     {panel === 'statistics' && <Statistics data={stored} cursor={cursor} today={today} view={view} close={closePanel}
       openDay={date => { navigate(date); openDetail(date) }} />}

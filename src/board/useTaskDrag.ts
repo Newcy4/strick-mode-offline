@@ -13,6 +13,7 @@ export function minuteAt(grid: HTMLElement, y: number) {
 function locate(x: number, y: number, task: Task, source: HTMLElement, gesture?: Gesture): TaskTarget | undefined {
   const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-zone]')
   if (!zone) return
+  if (task.done && (zone.dataset.zone === 'timeline' || zone.dataset.zone === 'untimed')) return
   if (zone.dataset.zone === 'timeline') {
     return { zone: 'timeline', date: zone.dataset.date!, minute: minuteAt(zone, y) }
   }

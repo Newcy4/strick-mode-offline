@@ -27,6 +27,12 @@ test('浏览周、月、日仅投影对应整周，不改变快照，周一跨�
   const day = view(data, { view: 'day', filter: 'work' })
   deepEqual(day.projected, week.projected)
   deepEqual(day.dayTasks(monday), data.tasks)
+  const split = view(data, { view: 'split', filter: 'work' })
+  equal(split.weekly && split.daily, true)
+  equal(split.isInPeriod('2027-01-03'), true)
+  equal(split.isInPeriod('2027-01-04'), false)
+  deepEqual(split.projected, week.projected)
+  deepEqual(split.scheduleTasks, day.scheduleTasks)
   const result = scheduleDay(day.scheduleTasks, monday, day.category, {
     ...defaultRules, workday: [{ start: '00:00', end: '02:00', categories: 'all' }],
   }, new Date('2026-12-27T12:00:00'))
@@ -35,6 +41,24 @@ test('浏览周、月、日仅投影对应整周，不改变快照，周一跨�
   equal(next.tasks[0].plannedStart, '00:30')
   deepEqual(ids(next.tasks), ids(week.projected.tasks))
   deepEqual(data, original)
+})
+
+test('日周双屏共用任务和筛选，周卡拖入时间轴可以改期，已完成任务不能拖改时段', () => {
+  const tomorrow = '2026-12-29'
+  const a = task('a', { date: tomorrow })
+  const done = task('done', { done: true, plannedStart: '10:00' })
+  const options = { view: 'split', filter: 'work' } as const
+  const current = view(board(a, done, task('other', { category: 'life' })), options)
+  const target = { zone: 'timeline', date: monday, minute: 540 }
+  equal(taskDrop(current, done, target, monday), undefined)
+  equal(taskDrop(current, done, { zone: 'untimed', date: monday }, monday), undefined)
+  const result = taskDrop(current, a, target, monday)
+  ok(result?.kind === 'time')
+  const next = view(result.next, options)
+  deepEqual(ids(next.dayTasks(monday)), ['a', 'done'])
+  deepEqual(next.dayTasks(tomorrow), [])
+  equal(next.dayTasks(monday)[0].plannedStart, '09:00')
+  equal(next.active.length, 3)
 })
 
 test('主看板保留历史与取消卡，筛选、隐藏和完成动画不影响详情、活动任务或任务池', () => {

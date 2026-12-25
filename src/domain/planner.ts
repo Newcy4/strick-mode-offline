@@ -10,7 +10,7 @@ export function validPriority(value: unknown) {
   return value === undefined || (typeof value === 'string' && Object.hasOwn(priorityNames, value))
 }
 
-export type View = 'day' | 'week' | 'month'
+export type View = 'day' | 'week' | 'split' | 'month'
 
 export function taskMinutes(task: Task) {
   return (task.done && task.actual && elapsed(task.actual)) || task.minutes
