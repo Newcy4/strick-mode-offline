@@ -1,6 +1,8 @@
 import { deepEqual, equal, notEqual, ok } from 'node:assert/strict'
 import { test } from 'node:test'
 import { applySchedule } from '../src/domain/autoSchedule'
+import { removeGoal, setGoalLinks } from '../src/domain/goals'
+import { parseBackup } from '../src/storage/backup'
 import { weekOf } from '../src/domain/date'
 import type { Goal } from '../src/domain/model'
 import {
@@ -130,4 +132,42 @@ test('删除的重复实例在规则停止后独立恢复，不复活原规则',
   equal(result.task.repeat, undefined)
   equal(result.data.rules.length, 0)
   deepEqual(result.data.skipped, [data.tasks[0].id])
+})
+
+test('另一标签页删除目标后，保存、复制、变更计划和重复草稿均保留输入且备份可导入', () => {
+  const goal: Goal = { id: 'g', title: '阅读', target: 1, cycle: 'week' }
+  const initial = task('a', { goalId: goal.id })
+  const original = { ...board(initial), goals: [goal] }
+  const draft = { ...initial, title: '修改后的标题', notes: '未保存的备注' }
+  const current = removeGoal(original, goal.id)
+  const fields = repeatDefaults(draft, monday, goal, { goalId: goal.id })
+  const nextRule = ruleFromDraft(draft, fields)
+  const modified = [
+    saveTask(current, draft, monday),
+    saveTask(current, copyDraft(draft), monday),
+    changeTaskPlan(current, draft, { kind: 'defer', date: week[1], reason: '出差' }, monday),
+    changeTaskPlan(current, draft, { kind: 'cancel', reason: '下雨' }, monday),
+    revise(current, undefined, nextRule, monday),
+  ]
+  for (const data of modified) {
+    const restored = parseBackup(JSON.stringify(data))
+    const edited = restored.rules[0]?.template ?? restored.tasks.at(-1)!
+    equal(edited.title, draft.title)
+    equal(edited.notes, draft.notes)
+    equal(edited.goalId, undefined)
+  }
+  equal(draft.goalId, goal.id)
+  equal(nextRule.template.goalId, goal.id)
+  equal(saveTask(original, draft, monday).tasks[0].goalId, goal.id)
+  equal(revise(original, undefined, nextRule, monday).rules[0].template.goalId, goal.id)
+})
+
+test('过期的批量关联选择不能重新关联已删除的目标，也不能覆盖其他目标', () => {
+  const current = board(task('a'))
+  const selected = new Set(['a'])
+  equal(setGoalLinks(current, 'gone', monday, selected), current)
+  const first: Goal = { id: 'first', title: '一', target: 1, cycle: 'week' }
+  const other = { ...first, id: 'other' }
+  const linked = { ...board(task('a', { goalId: other.id })), goals: [first, other] }
+  equal(setGoalLinks(linked, first.id, monday, selected).tasks[0].goalId, other.id)
 })

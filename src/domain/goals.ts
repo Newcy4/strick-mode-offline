@@ -66,7 +66,8 @@ export function linkableTasks(tasks: Task[], goalId: string, cursor: string) {
 }
 
 export function setGoalLinks(data: Planner, goalId: string, cursor: string, selected: ReadonlySet<string>): Planner {
-  const available = new Set(tasksInScope(data.tasks, cursor))
+  if (!data.goals.some(goal => goal.id === goalId)) return data
+  const available = new Set(linkableTasks(data.tasks, goalId, cursor))
   const tasks = data.tasks.map(task => {
     if (!available.has(task) || selected.has(task.id) === (task.goalId === goalId)) return task
     return occurrence(task, { goalId: selected.has(task.id) ? goalId : undefined })
@@ -76,5 +77,6 @@ export function setGoalLinks(data: Planner, goalId: string, cursor: string, sele
 
 // Unlike the batch picker, a direct drop can move a task between goals.
 export function linkTask(data: Planner, taskId: string, goalId: string): Planner {
+  if (!data.goals.some(goal => goal.id === goalId)) return data
   return { ...data, tasks: data.tasks.map(t => t.id === taskId ? occurrence(t, { goalId }) : t) }
 }

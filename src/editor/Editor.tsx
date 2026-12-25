@@ -56,6 +56,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
   const [creating, setCreating] = useState(false)
   const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
   const update = (patch: Partial<Task>) => setTask({ ...task, ...patch })
+  const edited = { ...task, category, title: task.title.trim(), demo: false }
   const history = task.previousId && !repeating && <DeferralHistory stops={stops} categories={categories} />
   if (task.cancellation) return <Dialog title="编辑任务" close={close}>
     {history}
@@ -69,7 +70,6 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
     <form className="task-form" onSubmit={e => {
       e.preventDefault()
       if (!canSave) return
-      const edited = { ...task, category, title: task.title.trim(), demo: false }
       if (repeating) saveRule(ruleFromDraft(edited, fields, previous), previous)
       else save(edited)
     }}>
@@ -124,7 +124,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
       </div>}
       <div className="goal-choice">
         <GoalSymbol icon={goal?.icon} />
-        <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => {
+        <select aria-label="关联目标" value={goal?.id ?? ''} onChange={e => {
           const linked = goals.find(g => g.id === e.target.value)
           if (!previous) setFields(followGoal(fields, linked))
           update({ goalId: linked?.id })
@@ -154,7 +154,7 @@ export function Editor({ data, categoryActions, cursor, draft, saveRule, newGoal
     {editor}
     {planAnchor && <DeferPopover draftDate={task.date} target={{ anchor: planAnchor, task: { ...task, date: initial.date } }}
       today={today} close={() => setPlanAnchor(undefined)}
-      save={change => changePlan({ ...task, date: initial.date, title: task.title.trim(), category, demo: false }, change)} />}
+      save={change => changePlan({ ...edited, date: initial.date }, change)} />}
     {categoryDialog && <CategorySettings mode={categoryDialog} categories={categories} selected={category}
       actions={categoryActions} close={() => setCategoryDialog(undefined)} select={selected => {
         update({ category: selected })

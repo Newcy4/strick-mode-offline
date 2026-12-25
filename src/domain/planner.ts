@@ -1,3 +1,4 @@
+import { resolveDraftGoal } from './references'
 import { occurrence } from './repeats'
 import { priorityNames, type ActualTime, type Planner, type PlanRecord, type Task } from './model'
 import { elapsed } from './date'
@@ -138,6 +139,7 @@ export function move(tasks: Task[], id: string, date: string, today: string,
 }
 
 export function saveTask(data: Planner, draft: Task, today: string): Planner {
+  draft = resolveDraftGoal(data, draft)
   const tasks = draft.id ? move(data.tasks, draft.id, draft.date, today, { edited: draft })
     : [...data.tasks, { ...draft, id: crypto.randomUUID() }]
   return { ...data, tasks }
@@ -155,6 +157,7 @@ export function setCompletion(data: Planner, id: string, done: boolean, actual?:
 
 export function changeTaskPlan(data: Planner, task: Task, change: PlanChange, today: string, before?: string): Planner {
   if (task.done || task.cancellation || data.tasks.some(t => t.previousId === task.id)) return data
+  task = resolveDraftGoal(data, task)
   if (change.kind === 'cancel') {
     const cancellation = { at: Date.now(), reason: change.reason.trim() }
     return { ...data, tasks: data.tasks.map(t => t.id === task.id ? occurrence(task, { cancellation }) : t) }

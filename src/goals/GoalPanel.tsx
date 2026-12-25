@@ -69,7 +69,8 @@ export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions,
     actions.reorder(ordered.map(goal => goal.id))
   })
   const [form, setForm] = useState<Goal | 'new'>()
-  const [link, setLink] = useState<Goal>()
+  const [linkId, setLinkId] = useState<string>()
+  const link = goals.find(goal => goal.id === linkId)
   function save(goal: Goal) {
     actions.save(goal, form === 'new')
     setActive(goal.id)
@@ -131,7 +132,7 @@ export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions,
               {!stats.linked.length && <p className="empty">当前周期还没有关联任务</p>}
             </div>
             <div className="goal-actions">
-              <button onClick={() => setLink(goal)}><Link2 />关联已有任务</button>
+              <button onClick={() => setLinkId(goal.id)}><Link2 />关联已有任务</button>
               <button onClick={() => repeat(goal.id)}><Repeat2 />重复任务</button>
               <button onClick={() => addTask(goal.id)}><Plus />新建任务</button>
             </div>
@@ -144,7 +145,7 @@ export function GoalPanel({ tasks, goals, initialGoalId, cursor, close, actions,
     {drag && <div className="ghost health" style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
     {form && <GoalForm initial={form === 'new' ? undefined : form} save={save} close={() => setForm(undefined)}
       remove={form === 'new' ? undefined : () => remove(form)} />}
-    {link && <LinkTasks cursor={cursor} goal={link} tasks={tasks} close={() => setLink(undefined)}
-      apply={selected => { actions.link(link.id, selected); setLink(undefined) }} />}
+    {link && <LinkTasks key={link.id} cursor={cursor} goal={link} tasks={tasks} close={() => setLinkId(undefined)}
+      apply={selected => { actions.link(link.id, selected); setLinkId(undefined) }} />}
   </Dialog>
 }

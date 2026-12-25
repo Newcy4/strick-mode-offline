@@ -1,3 +1,4 @@
+import { resolveDraftGoal } from './references'
 import type { Planner, Task, WeeklyRule } from './model'
 import { addDays, weekOf, weekdays } from './date'
 
@@ -52,6 +53,7 @@ export function project(data: Planner, dates: string[]): Planner {
 }
 
 export function revise(data: Planner, previous: WeeklyRule | undefined, next: WeeklyRule | undefined, monday: string): Planner {
+  if (next) next = { ...next, template: resolveDraftGoal(data, next.template) }
   if (!previous) return next ? { ...data, rules: [...data.rules, next] } : data
   const from = monday < previous.start ? previous.start : monday
   const rules = data.rules.filter(r => r.id !== previous.id || r.start !== previous.start)
