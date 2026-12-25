@@ -5,17 +5,14 @@ import { TaskCard, type CardMode } from '../board/TaskCard'
 import {
   canSchedule, changeTaskPlan, restoreCancelled, saveTask, setCompletion, type PlanChange, type View,
 } from '../domain/planner'
-import { categoryInUse, removeCategory, saveCategory } from '../domain/categories'
+import { categoryActions, goalActions } from './managementActions'
 import { useBoardShortcuts } from './useBoardShortcuts'
 import { SettingsDialog } from '../settings/SettingsDialog'
 import { Editor } from '../editor/Editor'
 import { PoolList } from '../board/PoolList'
 import { DeferPopover, type DeferTarget } from '../tasks/Deferral'
 import { GoalPanel } from '../goals/GoalPanel'
-import {
-  addGoal, advanceGoal, pinGoal, removeGoal, reorderGoals, setGoalIcon,
-  setGoalLinks, updateGoal,
-} from '../domain/goals'
+import { addGoal } from '../domain/goals'
 import { MiniCalendar, Progress } from '../board/Calendar'
 import { Statistics } from '../board/Statistics'
 import type { RepeatDraft } from '../editor/taskDraft'
@@ -39,12 +36,14 @@ import { TimePopover, type TimeTarget } from '../tasks/TaskTime'
 import type { ActualTime, Category, Planner, Task, WeeklyRule } from '../domain/model'
 import { dateKey, dayNumber, monthNumber, weekdays } from '../domain/date'
 
+type BoardPanel = 'settings' | 'bin' | 'statistics' | { date: string }
+type EditorSession = { task: Task; draft?: RepeatDraft }
+
 export function App() {
   const appearance = useTheme()
   const order = useTaskOrder()
   const { finishing, animateCompletion, resetMotion } = useTaskMotion()
   const [manager, setManager] = useState<{ goalId?: string }>()
-  const [draft, setDraft] = useState<RepeatDraft>()
   const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
@@ -53,11 +52,15 @@ export function App() {
   const [hideDone, setHideDone] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
-  const [settings, setSettings] = useState(false)
-  const [binOpen, setBinOpen] = useState(false)
-  const [statistics, setStatistics] = useState(false)
-  const [detail, setDetail] = useState('')
-  const [editing, setEditing] = useState<Task>()
+  // The editor, goals and repeat manager can open over a day detail.
+  const [panel, setPanel] = useState<BoardPanel>()
+  const detail = typeof panel === 'object' ? panel.date : undefined
+  const openDetail = (date: string) => setPanel({ date })
+  const closePanel = () => setPanel(undefined)
+  const [editor, setEditor] = useState<EditorSession>()
+  const editing = editor?.task
+  const edit = (task: Task) => setEditor({ task })
+  const closeEditor = () => setEditor(undefined)
   const [recording, setRecording] = useState<TimeTarget>()
   const [deferring, setDeferring] = useState<DeferTarget>()
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
@@ -67,11 +70,12 @@ export function App() {
     setDeferring(undefined)
     setNotice(undefined)
     // Keep a draft only when its arrangement still exists at the same step.
-    setEditing(current => {
-      if (!current?.id) return current
+    setEditor(session => {
+      const current = session?.task
+      if (!current?.id) return session
       const latest = snapshot.tasks.find(t => t.id === current.id)
       return latest?.previousId === current.previousId && latest?.date === current.date &&
-        latest?.cancellation?.at === current.cancellation?.at ? current : undefined
+        latest?.cancellation?.at === current.cancellation?.at ? session : undefined
     })
   }, [resetMotion])
   const planner = usePlanner(onExternal)
@@ -128,7 +132,7 @@ export function App() {
     setCategory('all')
     setHideDone(false)
     resetMotion()
-    setSettings(false)
+    closePanel()
     setDrawer(false)
     notify('已导入备份，当前看板数据已替换', false)
     return true
@@ -143,25 +147,21 @@ export function App() {
     return { id: '', date, goalId, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category }
   }
   function add(date: string, goalId?: string) {
-    setEditing(newTask(date, goalId))
+    edit(newTask(date, goalId))
   }
   function openRule(draft: RepeatDraft) {
     const goal = goals.find(g => g.id === draft.goalId)
     const example = goal && active.find(t => t.goalId === goal.id)
-    setDraft(draft)
-    setEditing({
-      id: '', date: '', done: false, title: goal?.title ?? '', goalId: goal?.id, notes: '',
-      category: example?.category ?? (category === 'all' ? 'work' : category),
-      minutes: example?.minutes ?? 30, ...draft.previous?.template,
-    })
+    const task = {
+      ...newTask('', goal?.id), title: goal?.title ?? '',
+      ...(example && { category: example.category, minutes: example.minutes }),
+      ...draft.previous?.template,
+    }
+    setEditor({ task, draft })
   }
   function openManager(goalId?: string) {
     if (goalId && !projected.rules.some(r => isOpenRule(r, today) && r.template.goalId === goalId)) openRule({ goalId })
     else setManager({ goalId })
-  }
-  function closeEditor() {
-    setEditing(undefined)
-    setDraft(undefined)
   }
   function saveRule(rule: WeeklyRule, previous?: WeeklyRule) {
     commit(revise(projected, previous, rule, week[0]), previous ? '已修改重复任务' : '已创建重复任务')
@@ -170,7 +170,7 @@ export function App() {
     closeEditor()
     setManager(undefined)
     setGoalPanel(undefined)
-    setDetail('')
+    closePanel()
     if ('days' in rule.schedule) setDrawer(false)
     else if (window.matchMedia('(max-width: 1120px)').matches) setDrawer(true)
     else setCollapsed(false)
@@ -183,7 +183,7 @@ export function App() {
     if (task.date && !isInPeriod(task.date)) navigate(task.date)
     if (task.date && category !== 'all' && task.category !== category) setCategory('all')
     if (task.date) setDrawer(false)
-    setEditing(undefined)
+    closeEditor()
   }
   function schedule({ starts, message }: ScheduleResult) {
     const next = applySchedule(projected, starts)
@@ -201,7 +201,7 @@ export function App() {
     }
     const date = previous.date
     commit(next, '已移入回收站，' + (date ? '已恢复 ' + monthNumber(date) + '月' + dayNumber(date) + '日的安排' : '已恢复到任务池'))
-    setDetail('')
+    closePanel()
     setGoalPanel(undefined)
     if (category !== 'all' && previous.category !== category) setCategory('all')
     if (previous.done) setHideDone(false)
@@ -215,7 +215,7 @@ export function App() {
   }
   function restoreDeleted(id: string) {
     const result = recover(projected, id)
-    setBinOpen(false)
+    closePanel()
     if (!result) {
       prune()
       notify('这项任务已过期或已恢复', false)
@@ -241,7 +241,7 @@ export function App() {
     if (change.kind === 'cancel') return commit(next, '任务已取消，可在卡片中恢复')
     const { date } = change
     commit(next, date ? '已推迟到 ' + monthNumber(date) + '月' + dayNumber(date) + '日' : '已收回到任务池')
-    setDetail('')
+    closePanel()
     if (date) setDrawer(false)
     showDestination(date)
   }
@@ -276,14 +276,14 @@ export function App() {
     changeCompletion(task, !task.done)
   }
   function recordTime(target: TimeTarget) {
-    if (target.task.actual) setEditing(target.task)
+    if (target.task.actual) edit(target.task)
     else setRecording(target)
   }
   const { drag, start } = useTaskDrag((task, target, gesture) => {
     const result = taskDrop(viewData, task, target, today, gesture)
     if (!result) return
     if (result.kind === 'blocked') return notify('已推迟的任务不能移到今天之前', false)
-    if (result.kind === 'create') return setEditing(result.draft)
+    if (result.kind === 'create') return edit(result.draft)
     if (result.kind === 'goal') {
       commit(result.next, '已关联「' + result.title + '」')
       setDrawer(false)
@@ -304,7 +304,7 @@ export function App() {
   })
 
   useBoardShortcuts({
-    disabled: !!(editing || recording || deferring || goalPanel || manager || settings || binOpen || statistics || detail || drag),
+    disabled: !!(editing || recording || deferring || goalPanel || manager || panel || drag),
     undo, closeDrawer: () => setDrawer(false), add: () => add(drawer ? '' : cursor), today: () => navigate(today),
   })
 
@@ -328,7 +328,7 @@ export function App() {
       <TaskCard task={task} mode={mode} copies={copies} category={categoryFor(task.category)}
         next={nextById.get(task.id)} goal={goals.find(g => g.id === task.goalId)}
         pendingFirst={pendingFirst} finishing={mode === 'month' && finishing.has(task.id)}
-        dragging={drag?.task.id === task.id} edit={setEditing} defer={setDeferring}
+        dragging={drag?.task.id === task.id} edit={edit} defer={setDeferring}
         openGoal={id => setGoalPanel({ id })} record={recordTime}
         {...{ week, today, stops, start, toggle }} />
     </div>
@@ -337,10 +337,10 @@ export function App() {
   return <div data-theme={appearance.theme} className={'app' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer' : '')}>
     {drawer && <button aria-label="关闭侧边栏" className="scrim" onClick={() => setDrawer(false)} />}
     <Sidebar collapseSidebar={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
-      trashCount={stored.trash?.length ?? 0} openSettings={() => setSettings(true)}
+      trashCount={stored.trash?.length ?? 0} openSettings={() => setPanel('settings')}
       openBin={() => {
         prune()
-        setBinOpen(true)
+        setPanel('bin')
       }}>
       <MiniCalendar {...{ today, cursor, view, navigate, zone: target?.zone }} />
       <section className="pool-section" {...zone('pool', '')}>
@@ -362,7 +362,7 @@ export function App() {
         : '无法保存到浏览器，请先在看板设置中导出任务。'}</p>}
       {weekly && <Progress tasks={active} week={week} period={period} cursor={cursor} today={today} goals={goals}
         draggingOverGoal={target?.zone.startsWith('goal:') ?? false}
-        openGoals={id => setGoalPanel({ id })} openDay={setDetail} drop={id => zone('goal:' + id, '')} />}
+        openGoals={id => setGoalPanel({ id })} openDay={openDetail} drop={id => zone('goal:' + id, '')} />}
       <nav className="filters">
         <div className="filter-options">
           <button aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
@@ -371,44 +371,30 @@ export function App() {
         </div>
         <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!canUndo} onClick={undo}><Undo2 /></button>
         <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
-        <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setStatistics(true)}><ChartColumn /><span>统计</span></button>
+        <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setPanel('statistics')}><ChartColumn /><span>统计</span></button>
         <button className="visibility" aria-pressed={hideDone} title={hideDone ? '显示已完成' : '隐藏已完成'} onClick={() => setHideDone(!hideDone)}>
           {hideDone ? <EyeOff /> : <Eye />}<span>{hideDone ? '显示已完成' : '隐藏已完成'}</span>
         </button>
       </nav>
       {daily ? <DayView date={cursor} today={today} tasks={dayTasks(cursor)} draft={newTask(cursor)}
         schedule={{ active: scheduleTasks, categories, filter: category, apply: schedule }}
-        {...{ nextById, categoryFor, toggle, start, drag }} edit={setEditing} record={recordTime} defer={setDeferring}
+        {...{ nextById, categoryFor, toggle, start, drag }} edit={edit} record={recordTime} defer={setDeferring}
         overUntimed={target?.zone === 'untimed'} blocked={!!blocked} /> :
         <div className="board-scroll" data-scroll ref={board}>
           <div className={weekly ? 'week-board' : 'month-board'} data-hide-done={hideDone || undefined}>
             {!weekly && weekdays.map(d => <div className="weekday" key={d}>周{d}</div>)}
             {dates.map((date, index) => <DayCell key={date} date={date} outside={!weekly && !isInPeriod(date)} tasks={dayTasks(date)}
-              shadeIndex={index < todayColumn ? index : undefined} {...{ cursor, today, weekly, add, zone, line, card }} open={setDetail} />)}
+              shadeIndex={index < todayColumn ? index : undefined} {...{ cursor, today, weekly, add, zone, line, card }} open={openDetail} />)}
           </div>
         </div>}
     </main>
-    {statistics && <Statistics data={stored} cursor={cursor} today={today} view={view} close={() => setStatistics(false)}
-      openDay={date => { setStatistics(false); navigate(date); setDetail(date) }} />}
+    {panel === 'statistics' && <Statistics data={stored} cursor={cursor} today={today} view={view} close={closePanel}
+      openDay={date => { navigate(date); openDetail(date) }} />}
     {detail && <DayDetail date={detail} tasks={detailTasks(detail)} {...{ view, add, zone, line, card, ghost }}
-      close={() => setDetail('')} open={view => { setCursor(detail); setView(view); setDetail('') }} />}
+      close={closePanel} open={view => { setCursor(detail); setView(view); closePanel() }} />}
     {goalPanel && <GoalPanel tasks={tasks} goals={goals} initialGoalId={goalPanel.id} cursor={cursor} close={() => setGoalPanel(undefined)}
-      actions={{
-        save: (goal, creating) => creating
-          ? commit(addGoal(projected, goal), '已新建并置顶目标')
-          : commit(updateGoal(projected, goal), '已更新目标'),
-        remove: id => {
-          const next = removeGoal(projected, id)
-          commit(next, '目标已删除，任务已保留')
-          return next.goals[0]?.id ?? ''
-        },
-        icon: (id, icon) => commit(setGoalIcon(projected, id, icon), '已更新目标图标'),
-        advance: id => commit(advanceGoal(projected, id), '已更新目标'),
-        pin: id => commit(pinGoal(projected, id), '已置顶目标'),
-        reorder: ids => commit(reorderGoals(projected, ids), '已调整目标顺序'),
-        link: (id, selected) => commit(setGoalLinks(projected, id, cursor, selected), '已更新关联任务'),
-      }}
-      repeat={openManager} editTask={setEditing} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
+      actions={goalActions(projected, cursor, commit)}
+      repeat={openManager} editTask={edit} toggle={toggle} record={recordTime} addTask={goalId => add(cursor, goalId)} />}
     {deferring && <DeferPopover target={deferring} today={today} close={() => setDeferring(undefined)}
       save={change => changePlan(deferring.task, change)} />}
     {recording && <TimePopover target={recording} close={() => setRecording(undefined)} save={actual => {
@@ -417,26 +403,16 @@ export function App() {
     }} />}
     {manager && <RepeatManager today={today} rules={projected.rules} goals={goals} monday={week[0]} goalId={manager.goalId}
       edit={openRule} stop={rule => commit(revise(projected, rule, undefined, week[0]), '已停止重复')} close={() => setManager(undefined)} />}
-    {editing && <Editor data={stored} cursor={cursor} draft={draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
-      categoryActions={{
-        inUse: id => categoryInUse(stored, id),
-        reorder: categoryOrder => commit({ ...stored, categoryOrder }, '已更新分类'),
-        save: item => commit(saveCategory(stored, item), '已更新分类'),
-        remove: (id, destination) => {
-          const next = removeCategory(stored, id, destination)
-          if (next === stored) return false
-          commit(next, '已更新分类')
-          return true
-        },
-      }}
+    {editing && <Editor data={stored} cursor={cursor} draft={editor.draft} saveRule={saveRule} stops={stops(byId.get(editing.id) ?? editing)}
+      categoryActions={categoryActions(stored, commit)}
       newGoal={goal => commit(addGoal(projected, goal), '目标已创建')} initial={editing} today={today} close={closeEditor} save={save}
       changePlan={changePlan} restorePlan={() => restorePlan(editing)} remove={() => remove(editing)} />}
-    {binOpen && <RecycleBin items={stored.trash ?? []} categoryFor={categoryFor} today={today}
-      close={() => setBinOpen(false)} restore={restoreDeleted} empty={emptyTrash} />}
-    {settings && <SettingsDialog unreadable={planner.unreadable} {...{ appearance, order, stored, today, restore }}
-      close={() => setSettings(false)} clearExamples={hasExamples ? () => {
+    {panel === 'bin' && <RecycleBin items={stored.trash ?? []} categoryFor={categoryFor} today={today}
+      close={closePanel} restore={restoreDeleted} empty={emptyTrash} />}
+    {panel === 'settings' && <SettingsDialog unreadable={planner.unreadable} {...{ appearance, order, stored, today, restore }}
+      close={closePanel} clearExamples={hasExamples ? () => {
         commit(withoutExamples(projected), '已清除示例数据')
-        setSettings(false)
+        closePanel()
         setDrawer(false)
       } : undefined} />}
     {notice && <div className="toast" role="status"><span>{notice.text}</span>{notice.undo && <button onClick={undo}>撤销</button>}</div>}

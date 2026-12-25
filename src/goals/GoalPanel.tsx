@@ -40,21 +40,23 @@ function LinkTasks({ cursor, goal, tasks, close, apply }: {
   </Dialog>
 }
 
+export type GoalActions = {
+  save: (goal: Goal, creating: boolean) => void
+  remove: (id: string) => string
+  icon: (id: string, icon?: GoalIcon) => void
+  advance: (id: string) => void
+  pin: (id: string) => void
+  reorder: (ids: string[]) => void
+  link: (id: string, selected: ReadonlySet<string>) => void
+}
+
 type GoalPanelProps = {
   goals: Goal[]
   tasks: Task[]
   initialGoalId?: string
   cursor: string
   close: () => void
-  actions: {
-    save: (goal: Goal, creating: boolean) => void
-    remove: (id: string) => string
-    icon: (id: string, icon?: GoalIcon) => void
-    advance: (id: string) => void
-    pin: (id: string) => void
-    reorder: (ids: string[]) => void
-    link: (id: string, selected: ReadonlySet<string>) => void
-  }
+  actions: GoalActions
   editTask: (task: Task) => void
   addTask: (goalId: string) => void
   repeat: (goalId: string) => void
