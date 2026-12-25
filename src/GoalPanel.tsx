@@ -4,7 +4,7 @@ import { IconButton } from './GoalIcon'
 import { Dialog } from './Dialog'
 import { goalStats } from './goals'
 import { successors } from './planner'
-import { useDrag } from './drag'
+import { useSortableList } from './components/useSortableList'
 import { TaskTick, type TimeTarget } from './TaskTime'
 import { inRepeatWeek, occurrence, stackPool } from './repeats'
 import { cycleNames, type Goal, type Planner, type Task } from './domain/model'
@@ -65,15 +65,8 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
   const { tasks, goals } = data
   const [active, setActive] = useState(initialGoalId ?? '')
   const [sorting, setSorting] = useState(false)
-  function reorder(goal: Goal, index: number) {
-    if (index < 0 || index >= goals.length || goals[index].id === goal.id) return
-    const ordered = goals.filter(g => g.id !== goal.id)
-    ordered.splice(index, 0, goal)
+  const { drag, target, start, onKeyDown } = useSortableList(goals, ordered => {
     commit({ ...data, goals: ordered }, '已调整目标顺序')
-  }
-  const { drag, start } = useDrag<Goal>((goal, { before }) => {
-    const rest = goals.filter(g => g.id !== goal.id)
-    reorder(goal, before ? rest.findIndex(g => g.id === before) : rest.length)
   })
   const [form, setForm] = useState<Goal | 'new'>()
   const [link, setLink] = useState<Goal>()
@@ -108,15 +101,11 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
       {goals.map((goal, index) => {
         const stats = goalStats(goal, tasks, cursor)
         const open = !sorting && goal.id === active
-        const over = drag?.target?.before === goal.id
+        const over = target?.before === goal.id
         return <section key={goal.id} data-sort-id={goal.id}
           className={['goal-row', open && 'expanded', over && 'insert-before', drag?.task.id === goal.id && 'source'].filter(Boolean).join(' ')}>
           {sorting && <button className="sort-handle" aria-label={'移动目标 ' + goal.title}
-            onPointerDown={e => start(e, goal)} onKeyDown={e => {
-              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-              e.preventDefault()
-              reorder(goal, index + (e.key === 'ArrowUp' ? -1 : 1))
-            }}><GripVertical /></button>}
+            onPointerDown={e => start(e, goal)} onKeyDown={e => onKeyDown(e, index)}><GripVertical /></button>}
           <div className="goal-head">
             {!sorting && <IconButton value={goal.icon} title={goal.title} complete={stats.percent === 100}
               change={icon => commit({ ...data, goals: goals.map(g => g.id === goal.id ? { ...g, icon, demo: false } : g) }, '已更新目标图标')} />}
@@ -160,7 +149,7 @@ export function GoalPanel({ data, initialGoalId, cursor, close, commit, editTask
         </section>
       })}
       {!goals.length && <div className="no-goals"><Target /><h3>给日常任务一个方向</h3><p>例如，设定每周运动 3 次，完成关联的任务就能看到进度。</p></div>}
-      {drag?.target && !drag.target.before && <div className="insert-end" />}
+      {target && !target.before && <div className="insert-end" />}
     </div>
     {drag && <div className="ghost health" style={{ left: drag.x, top: drag.y }}>{drag.task.title}</div>}
     {form && <GoalForm initial={form === 'new' ? undefined : form} save={save} close={() => setForm(undefined)}

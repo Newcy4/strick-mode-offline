@@ -7,7 +7,7 @@ import {
 import { findCategory, type CategoryOption } from './categories'
 import { TimePicker } from './components/TimePicker'
 import { AnchoredDialog } from './Dialog'
-import { useDrag } from './drag'
+import { useSortableList } from './components/useSortableList'
 import { usePreference } from './preferences'
 import { PriorityDot } from './Priority'
 import { range } from './timeline'
@@ -57,18 +57,9 @@ function OrderEditor<T extends string>({ title, items, change }: {
   items: SortItem<T>[]
   change: (order: T[]) => void
 }) {
-  function move(id: T, index: number) {
-    if (index < 0 || index >= items.length || items[index].id === id) return
-    const ids = items.map(item => item.id).filter(value => value !== id)
-    ids.splice(index, 0, id)
-    change(ids)
-  }
-  const { drag, start } = useDrag<SortItem<T>>((item, { zone, before }) => {
-    if (zone !== title) return
-    const rest = items.filter(i => i.id !== item.id)
-    move(item.id, before ? rest.findIndex(i => i.id === before) : rest.length)
-  })
-  const target = drag?.target?.zone === title ? drag.target : undefined
+  const { drag, target, start, onKeyDown } = useSortableList(items, ordered => {
+    change(ordered.map(item => item.id))
+  }, title)
   return <>
     <div data-zone={title} data-date="" data-end={target && !target.before || undefined}>
       {items.map((item, i) => <button key={item.id} data-sort-id={item.id}
@@ -76,11 +67,7 @@ function OrderEditor<T extends string>({ title, items, change }: {
         data-moving={drag?.task.id === item.id || undefined} data-before={target?.before === item.id || undefined}
         onPointerDown={e => {
           if (e.pointerType !== 'touch' || (e.target as Element).closest('svg')) start(e, item)
-        }} onKeyDown={e => {
-          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-          e.preventDefault()
-          move(item.id, i + (e.key === 'ArrowUp' ? -1 : 1))
-        }}>
+        }} onKeyDown={e => onKeyDown(e, i)}>
         <GripVertical /><span>{i + 1}</span>
         {item.priority ? <PriorityDot priority={item.priority} /> : <i />}
         <b>{item.label}</b>

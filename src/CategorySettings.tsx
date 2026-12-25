@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { categoryOptions, findCategory, type CategoryOption } from "./categories";
-import { useDrag } from "./drag";
+import { useSortableList } from "./components/useSortableList";
 import { Dialog } from "./Dialog";
 import { Swatches } from "./components/Swatches";
 import type { Category, CustomCategory, Planner, Tone } from "./domain/model";
@@ -20,29 +20,18 @@ function CategorySort({ categories, reorder }: {
   categories: CategoryOption[];
   reorder: Props["reorder"];
 }) {
-  function move(item: CategoryOption, index: number) {
-    if (index < 0 || index >= categories.length || categories[index].id === item.id) return;
-    const ids = categories.map((c) => c.id).filter((id) => id !== item.id);
-    ids.splice(index, 0, item.id);
-    reorder(ids);
-  }
-  const { drag, start } = useDrag<CategoryOption>((item, { before }) => {
-    const rest = categories.filter((c) => c.id !== item.id);
-    move(item, before ? rest.findIndex((c) => c.id === before) : rest.length);
+  const { drag, target, start, onKeyDown } = useSortableList(categories, ordered => {
+    reorder(ordered.map(c => c.id));
   });
   return <>
     <p className="sort-hint">拖动左侧手柄，同步调整看板和任务编辑器中的分类顺序。</p>
     <div className="category-list category-sort" data-zone="categories" data-date="" data-scroll
-      data-end={drag?.target && !drag.target.before || undefined}>
+      data-end={target && !target.before || undefined}>
       {categories.map((c, index) => (
         <div key={c.id} data-sort-id={c.id}
-          className={[c.tone, drag?.task.id === c.id && "source", drag?.target?.before === c.id && "insert-before"].filter(Boolean).join(" ")}>
+          className={[c.tone, drag?.task.id === c.id && "source", target?.before === c.id && "insert-before"].filter(Boolean).join(" ")}>
           <button className="sort-handle" aria-label={"移动分类 " + c.label}
-            onPointerDown={(e) => start(e, c)} onKeyDown={(e) => {
-              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-              e.preventDefault();
-              move(c, index + (e.key === "ArrowUp" ? -1 : 1));
-            }}><GripVertical /></button>
+            onPointerDown={(e) => start(e, c)} onKeyDown={(e) => onKeyDown(e, index)}><GripVertical /></button>
           <i />{c.label}
           {!c.id.startsWith("custom-") && <small>预设</small>}
         </div>
