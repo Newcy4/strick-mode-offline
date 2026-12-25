@@ -1,5 +1,6 @@
 import { deepEqual, equal } from 'node:assert/strict'
 import { test } from 'node:test'
+import { readJsonPreference } from '../src/storage/jsonPreference'
 import { defaultRules, scheduleDay, scheduleRules, validRules } from '../src/autoSchedule'
 import { layout } from '../src/timeline'
 import { categoryOptions } from '../src/categories'
@@ -27,7 +28,7 @@ test('工作日和休息日时段按开始、结束时间升序排列，相同�
     { start: '16:00', end: '17:00', categories: ['work'] },
     { start: '16:00', end: '17:00', categories: ['study'] },
   ]
-  const rules = scheduleRules(JSON.stringify({ ...defaultRules, workday: slots, weekend: slots }), categoryOptions({}))
+  const rules = scheduleRules({ ...defaultRules, workday: slots, weekend: slots }, categoryOptions({}))
   const expected = [slots[2], slots[3], slots[4], slots[1], slots[0]]
   deepEqual(rules.workday, expected)
   deepEqual(rules.weekend, expected)
@@ -73,7 +74,7 @@ test('筛选只影响待排项，避开隐藏和已完成的占用，跳过历�
 test('休息日 09:00–21:00 连续开放，新分类自动追加，排序独立可改', () => {
   const saturday = '2026-12-26'
   const categories = categoryOptions({ customCategories: [{ id: 'custom-x', label: '画画', tone: 'gold' }] })
-  const rules = scheduleRules(JSON.stringify(defaultRules), categories)
+  const rules = scheduleRules(defaultRules, categories)
   deepEqual(rules.categories, ['work', 'study', 'life', 'health', 'fun', 'custom-x'])
   const tasks = [task('paint', { category: 'custom-x' }), task('plan', { minutes: 240 })].map(t => ({ ...t, date: saturday }))
   const run = () => scheduleDay(tasks, saturday, 'all', rules, at('20:30'))
@@ -116,8 +117,8 @@ const replan = { ...defaultRules, pendingOnly: false }
 
 test('已有设置默认仅处理待定任务，关闭开关后连同上午未完成的任务一起重排', () => {
   const saved = JSON.stringify({ ...defaultRules, pendingOnly: undefined, priorities: ['urgent', 'important-urgent'] })
-  equal(validRules(saved), true)
-  const rules = scheduleRules(saved, categoryOptions({}))
+  equal(validRules(JSON.parse(saved)), true)
+  const rules = scheduleRules(readJsonPreference(saved, defaultRules, validRules), categoryOptions({}))
   equal(rules.pendingOnly, true)
   equal(rules.priorities[0], 'urgent')
   const tasks = [
@@ -127,7 +128,7 @@ test('已有设置默认仅处理待定任务，关闭开关后连同上午未�
   ]
   const run = (settings: typeof defaultRules) => scheduleDay(tasks, date, 'all', settings, at('13:38'))
   deepEqual([...run(rules).starts], [['待定', '14:30']])
-  const updated = scheduleRules(JSON.stringify(replan), categoryOptions({}))
+  const updated = scheduleRules(replan, categoryOptions({}))
   deepEqual([...run(updated).starts], [['上午', '14:00'], ['待定', '14:30'], ['下午', '15:00']])
   equal(tasks[0].plannedStart, '09:00')
 })

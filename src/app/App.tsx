@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChartColumn, Eye, EyeOff, Inbox, Plus, Repeat2, Target, Undo2 } from 'lucide-react'
 import { DayCell, DayDetail } from '../board/DayCell'
 import { TaskCard, type CardMode } from '../board/TaskCard'
@@ -14,8 +14,8 @@ import { PoolList } from '../PoolList'
 import { DeferPopover, type DeferTarget } from '../Deferral'
 import { GoalPanel } from '../GoalPanel'
 import {
-  addGoal, advanceGoal, linkTask, pinGoal, readPlanner, removeGoal, reorderGoals, setGoalIcon,
-  setGoalLinks, storageKey, updateGoal, withoutExamples,
+  addGoal, advanceGoal, linkTask, pinGoal, removeGoal, reorderGoals, setGoalIcon,
+  setGoalLinks, updateGoal,
 } from '../goals'
 import { MiniCalendar, Progress } from '../Calendar'
 import { Statistics } from '../Statistics'
@@ -23,7 +23,9 @@ import type { RepeatDraft } from '../editor/taskDraft'
 import { RepeatManager } from '../RepeatTasks'
 import { isOpenRule, project, revise, scopedPool, stackPool } from '../repeats'
 import { RecycleBin } from '../RecycleBin'
-import { historyAfterEmpty, pruneTrash, recover, recycle } from '../trash'
+import { usePlanner } from './usePlanner'
+import { withoutExamples } from '../domain/examples'
+import { recover, recycle } from '../trash'
 import { Sidebar } from '../board/Sidebar'
 import { Toolbar } from '../board/Toolbar'
 import { DayView } from '../DayView'
@@ -41,21 +43,13 @@ export function App() {
   const appearance = useTheme()
   const order = useTaskOrder()
   const captureMotion = useTaskMotion()
-  const [initial] = useState(readPlanner)
-  const [stored, setData] = useState<Planner>(initial ?? { tasks: [], goals: [], rules: [], skipped: [] })
   const [manager, setManager] = useState<{ goalId?: string }>()
   const [draft, setDraft] = useState<RepeatDraft>()
   const [goalPanel, setGoalPanel] = useState<{ id?: string }>()
-  const [storageError, setStorageError] = useState(initial === null)
-  const canPersist = useRef(initial !== null)
-  const history = useRef<Planner[]>([])
   const [today, setToday] = useState(() => dateKey())
   const [cursor, setCursor] = useState(today)
   const [view, setView] = useState<View>('week')
   const [filter, setCategory] = useState<Category | 'all'>('all')
-  const categories = categoryOptions(stored)
-  const category = findCategory(categories, filter)?.id ?? 'all'
-  const categoryFor = (id: Category) => findCategory(categories, id) ?? categories[0]
   const [hideDone, setHideDone] = useState(false)
   const [finishing, setFinishing] = useState<Task[]>([])
   const [collapsed, setCollapsed] = useState(false)
@@ -69,6 +63,22 @@ export function App() {
   const [deferring, setDeferring] = useState<DeferTarget>()
   const [notice, setNotice] = useState<{ text: string; undo: boolean }>()
   const board = useRef<HTMLDivElement>(null)
+  const onExternal = useCallback((snapshot: Planner) => {
+    setDeferring(undefined)
+    setNotice(undefined)
+    // Keep a draft only when its arrangement still exists at the same step.
+    setEditing(current => {
+      if (!current?.id) return current
+      const latest = snapshot.tasks.find(t => t.id === current.id)
+      return latest?.previousId === current.previousId && latest?.date === current.date &&
+        latest?.cancellation?.at === current.cancellation?.at ? current : undefined
+    })
+  }, [])
+  const planner = usePlanner(onExternal)
+  const { stored, storageError, canUndo, prune } = planner
+  const categories = categoryOptions(stored)
+  const category = findCategory(categories, filter)?.id ?? 'all'
+  const categoryFor = (id: Category) => findCategory(categories, id) ?? categories[0]
   const week = weekOf(cursor)
   const weekly = view === 'week'
   const daily = view === 'day'
@@ -92,43 +102,16 @@ export function App() {
   const notify = (text: string, undo = true) => setNotice({ text, undo })
 
   useEffect(() => {
-    if (!canPersist.current) return
-    try {
-      const json = JSON.stringify(stored)
-      if (localStorage.getItem(storageKey) !== json) localStorage.setItem(storageKey, json)
-      setStorageError(false)
-    } catch { setStorageError(true) }
-  }, [stored])
-  useEffect(() => {
     const tick = setInterval(() => {
-      setData(current => pruneTrash(current))
+      prune()
       const next = dateKey()
       if (next !== today) {
         setCursor(current => current === today ? next : current)
         setToday(next)
       }
     }, 30000)
-    function sync(e: StorageEvent) {
-      if (e.key !== storageKey || e.newValue === null) return
-      const data = readPlanner()
-      if (data) {
-        canPersist.current = true
-        setDeferring(undefined)
-        // A different tab may have removed or advanced the card being edited.
-        setEditing(current => {
-          if (!current?.id) return current
-          const latest = data.tasks.find(t => t.id === current.id)
-          return latest?.previousId === current.previousId && latest?.date === current.date &&
-            latest?.cancellation?.at === current.cancellation?.at ? current : undefined
-        })
-        setData(data)
-        history.current = []
-        setNotice(undefined)
-      }
-    }
-    window.addEventListener('storage', sync)
-    return () => { clearInterval(tick); window.removeEventListener('storage', sync) }
-  }, [today])
+    return () => clearInterval(tick)
+  }, [today, prune])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(undefined), 3500)
@@ -150,20 +133,11 @@ export function App() {
   }
   useEffect(() => { if (weekly) navigate(cursor) }, [view])
   function commit(next: Planner, text: string) {
-    history.current = [...history.current.slice(-39), stored]
-    setData(pruneTrash(next))
+    planner.commit(next)
     notify(text)
   }
   function restore(next: Planner) {
-    next = pruneTrash(next)
-    // Write the complete snapshot first. A failed write leaves the UI and history intact.
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch { return false }
-    canPersist.current = true
-    history.current = []
-    setData(next)
-    setStorageError(false)
+    if (!planner.restore(next)) return false
     setCategory('all')
     setHideDone(false)
     setFinishing([])
@@ -173,11 +147,9 @@ export function App() {
     return true
   }
   function undo() {
-    const last = history.current.pop()
-    if (last) {
-      setData(pruneTrash(last))
-      notify('已撤销', false)
-    }
+    if (!canUndo) return
+    planner.undo()
+    notify('已撤销', false)
   }
   function newTask(date: string, goalId?: string): Task {
     return { id: '', date, goalId, title: '', notes: '', done: false, minutes: 30, category: category === 'all' ? 'work' : category }
@@ -249,21 +221,15 @@ export function App() {
     showDestination(date)
   }
   function emptyTrash() {
-    if (!canPersist.current || !stored.trash?.length) return false
-    const next = { ...stored, trash: [] }
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch { return false }
-    history.current = historyAfterEmpty(history.current, stored.trash)
+    if (!planner.emptyTrash()) return false
     setNotice(undefined)
-    setData(next)
     return true
   }
   function restoreDeleted(id: string) {
     const result = recover(data, id)
     setBinOpen(false)
     if (!result) {
-      setData(current => pruneTrash(current))
+      prune()
       notify('这项任务已过期或已恢复', false)
       return
     }
@@ -422,7 +388,7 @@ export function App() {
     <Sidebar collapseSidebar={() => setCollapsed(true)} closeDrawer={() => setDrawer(false)}
       trashCount={stored.trash?.length ?? 0} openSettings={() => setSettings(true)}
       openBin={() => {
-        setData(current => pruneTrash(current))
+        prune()
         setBinOpen(true)
       }}>
       <MiniCalendar {...{ today, cursor, view, navigate, zone: target?.zone }} />
@@ -450,7 +416,7 @@ export function App() {
           {categories.map(c => <button key={c.id} className={c.tone} aria-pressed={category === c.id}
             onClick={() => setCategory(c.id)}><i />{c.label}</button>)}
         </div>
-        <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!history.current.length} onClick={undo}><Undo2 /></button>
+        <button className="icon undo" title="撤销 (⌘/Ctrl + Z)" aria-label="撤销" disabled={!canUndo} onClick={undo}><Undo2 /></button>
         <button className="goals-button" aria-label="我的目标" onClick={() => setGoalPanel({})}><Target /><span>我的目标</span></button>
         <button className="stats-button" aria-label="统计" title="统计面板" onClick={() => setStatistics(true)}><ChartColumn /><span>统计</span></button>
         <button className="visibility" aria-pressed={hideDone} title={hideDone ? '显示已完成' : '隐藏已完成'} onClick={() => setHideDone(!hideDone)}>

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { ChevronRight, ListCollapse, X } from 'lucide-react'
 import type { CategoryOption } from './categories'
 import { AnchoredDialog } from './Dialog'
-import { usePreference } from './preferences'
+import { useJsonPreference } from './preferences'
+import { stringList } from './storage/jsonPreference'
 import type { stackPool } from './repeats'
 import type { Category } from './domain/model'
 
@@ -29,13 +30,10 @@ function PoolGroup({ category, stacks, renderCard }: Pick<PoolProps, 'renderCard
 }
 
 export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
-  const { value, choose, unsaved } = usePreference<string>('strick-mode.pool-folded', '[]', saved => {
-    const ids = JSON.parse(saved)
-    return Array.isArray(ids) && ids.every(id => typeof id === 'string')
-  })
+  const { value, choose, unsaved } = useJsonPreference('strick-mode.pool-folded', [], stringList)
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
   const [draft, setDraft] = useState<Category[]>([])
-  const saved = new Set<string>(JSON.parse(value))
+  const saved = new Set(value)
   const folded = new Map(categories.filter(c => saved.has(c.id)).map(c => [c.id, c]))
   const groups = new Map<Category, Stack[]>()
   const individual: Stack[] = []
@@ -77,7 +75,7 @@ export function PoolList({ pool, categories, renderCard, line }: PoolProps) {
       </div>
       <footer>
         <button disabled={!draft.length} onClick={() => setDraft([])}>全部展开</button>
-        <button className="primary" onClick={() => { choose(JSON.stringify(draft)); close() }}>完成</button>
+        <button className="primary" onClick={() => { choose(draft); close() }}>完成</button>
       </footer>
     </AnchoredDialog>}
   </>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readJsonPreference } from './storage/jsonPreference'
 
 export function usePreference<T extends string>(key: string, fallback: T, valid: (value: string) => boolean) {
   function read(): T {
@@ -28,6 +29,15 @@ export function usePreference<T extends string>(key: string, fallback: T, valid:
     } catch { setUnsaved(true) }
   }
   return { value, choose, unsaved }
+}
+
+export function useJsonPreference<T>(key: string, fallback: T, valid: (value: unknown) => value is T) {
+  const { value, choose, unsaved } = usePreference<string>(key, '', () => true)
+  return {
+    value: readJsonPreference(value, fallback, valid),
+    choose: (next: T) => choose(JSON.stringify(next)),
+    unsaved,
+  }
 }
 
 export function useTaskOrder() {

@@ -9,7 +9,7 @@ import { findCategory, type CategoryOption } from './categories'
 import { TimePicker } from './components/TimePicker'
 import { AnchoredDialog } from './Dialog'
 import { useSortableList } from './components/useSortableList'
-import { usePreference } from './preferences'
+import { useJsonPreference } from './preferences'
 import { PriorityDot } from './Priority'
 import { range } from './timeline'
 import { priorityNames, type Category, type Task } from './domain/model'
@@ -145,7 +145,7 @@ export type ScheduleProps = {
 }
 
 export function ScheduleButton({ date, active, categories, filter, apply }: ScheduleProps & { date: string }) {
-  const { value, choose, unsaved } = usePreference('strick-mode.schedule.v1', JSON.stringify(defaultRules), validRules)
+  const { value, choose, unsaved } = useJsonPreference('strick-mode.schedule.v1', defaultRules, validRules)
   const rules = scheduleRules(value, categories)
   const kind = dayKind(date)
   const [tab, setTab] = useState(kind)
@@ -157,7 +157,7 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   function update(patch: Partial<ScheduleRules>) {
-    choose(JSON.stringify({ ...rules, ...patch }))
+    choose({ ...rules, ...patch })
   }
   function close() {
     setAnchor(undefined)

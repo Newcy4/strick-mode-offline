@@ -1,3 +1,4 @@
+import { stringList } from './storage/jsonPreference'
 import { occurrence } from './repeats'
 import type { CategoryOption } from './categories'
 import { step, timelineTime } from './timeline'
@@ -30,24 +31,32 @@ export function compareWindows(a: TimeWindow, b: TimeWindow) {
   return a.start.localeCompare(b.start) || a.end.localeCompare(b.end)
 }
 
-export function validRules(value: string) {
-  const rules = JSON.parse(value)
-  const ids = (list: unknown) => Array.isArray(list) && list.every(id => typeof id === 'string')
+// Older preferences may omit pendingOnly or name categories that no longer exist.
+type SavedRules = {
+  pendingOnly?: unknown
+  priorities: string[]
+  categories: string[]
+} & Record<DayKind, { start: string; end: string; categories: string[] | 'all' }[]>
+
+export function validRules(value: unknown): value is SavedRules {
+  if (!value || typeof value !== 'object') return false
+  const rules = value as Partial<SavedRules>
   const windows = (list: unknown) => Array.isArray(list) && list.every(w =>
-    w && isTime(w.start) && isTime(w.end) && (w.categories === 'all' || ids(w.categories)))
-  return ids(rules?.priorities) && ids(rules.categories) && windows(rules.workday) && windows(rules.weekend)
+    w && isTime(w.start) && isTime(w.end) && (w.categories === 'all' || stringList(w.categories)))
+  return stringList(rules.priorities) && stringList(rules.categories) && windows(rules.workday) && windows(rules.weekend)
 }
 
 // Keep this order independent of the board. "All" includes categories added later.
-export function scheduleRules(value: string, categories: CategoryOption[]): ScheduleRules {
-  const stored: ScheduleRules = JSON.parse(value)
+export function scheduleRules(stored: SavedRules, categories: CategoryOption[]): ScheduleRules {
   const available = categories.map(c => c.id)
-  function order<T>(saved: T[], defaults: T[]) {
-    return [...new Set([...saved.filter(id => defaults.includes(id)), ...defaults])]
+  function order<T extends string>(saved: string[], defaults: T[]) {
+    const known = new Set<string>(defaults)
+    return [...new Set([...saved.filter((id): id is T => known.has(id)), ...defaults])]
   }
-  const windows = (slots: TimeWindow[]): TimeWindow[] => slots.sort(compareWindows).map(slot => ({
-    ...slot, categories: slot.categories === 'all' ? 'all' : slot.categories.filter(id => available.includes(id)),
-  }))
+  const isAvailable = (id: string): id is Category => available.some(c => c === id)
+  const windows = (slots: SavedRules[DayKind]): TimeWindow[] => slots.map(slot => ({
+    ...slot, categories: slot.categories === 'all' ? 'all' as const : slot.categories.filter(isAvailable),
+  })).sort(compareWindows)
   return {
     // Settings saved before the switch was introduced must not move existing plans.
     pendingOnly: stored.pendingOnly !== false,

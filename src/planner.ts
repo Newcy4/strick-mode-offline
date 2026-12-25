@@ -1,6 +1,6 @@
 import { occurrence } from './repeats'
-import { priorityNames, type ActualTime, type Category, type Planner, type PlanRecord, type Task } from './domain/model'
-import { elapsed, weekOf, weekday } from './domain/date'
+import { priorityNames, type ActualTime, type Planner, type PlanRecord, type Task } from './domain/model'
+import { elapsed } from './domain/date'
 
 export type PlanChange = { kind: 'defer'; date: string; reason: string } | { kind: 'cancel'; reason: string }
 export const reasonLimit = 200
@@ -165,39 +165,4 @@ export function changeTaskPlan(data: Planner, task: Task, change: PlanChange, to
 
 export function restoreCancelled(data: Planner, id: string): Planner {
   return { ...data, tasks: data.tasks.map(t => t.id === id ? { ...t, cancellation: undefined } : t) }
-}
-
-export function examples(today: string): Task[] {
-  const week = weekOf(today)
-  const rows: [number, string, Category, number][] = [
-    [-1, '整理旅行照片', 'life', 45],
-    [-1, '阅读《设计心理学》', 'study', 30],
-    [-1, '更新个人作品集', 'work', 60],
-    [-1, '游泳训练', 'health', 45],
-    [-1, '给绿植换盆', 'life', 20],
-    [0, '周会准备', 'work', 30],
-    [0, '英语听力', 'study', 20],
-    [0, '慢跑 3 公里', 'health', 30],
-    [1, '梳理产品需求', 'work', 60],
-    [1, '界面设计', 'work', 90],
-    [1, '力量训练', 'health', 45],
-    [1, '读书笔记', 'study', 30],
-    [2, '晨间拉伸', 'health', 15],
-    [2, '项目评审', 'work', 60],
-    [2, '采购食材', 'life', 30],
-    [3, '学习 React', 'study', 45],
-    [3, '整理设计稿', 'work', 60],
-    [4, '项目复盘', 'work', 45],
-    [4, '羽毛球', 'health', 60],
-    [4, '和朋友聚餐', 'life', 90],
-    [5, '公园骑行', 'health', 90],
-    [5, '看一场电影', 'fun', 120],
-    [6, '家庭大扫除', 'life', 60],
-    [6, '每周回顾', 'study', 30],
-  ]
-  return rows.map(([day, title, category, minutes], i) => ({
-    id: 'sample-' + i, title, category, minutes, date: week[day] || '',
-    done: day >= 0 && (day < weekday(today) || (day === weekday(today) && rows[i - 1][0] !== day)),
-    demo: true, notes: '',
-  }))
 }
