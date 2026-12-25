@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarClock, ChevronUp, CornerDownRight, History, Inbox, LockKeyhole, X } from 'lucide-react'
 import { PriorityDot } from './Priority'
 import { AnchoredDialog } from './Dialog'
-import type { CategoryOption } from './categories'
+import { findCategory, type CategoryOption } from './categories'
 import { isOverdue, reasonLimit, type PlanChange } from './planner'
 import type { Task } from './domain/model'
 import { addDays, weekday, weekdays } from './domain/date'
@@ -114,7 +114,7 @@ export function DeferralHistory({ stops, categories, label = '推迟记录' }: {
   const [expanded, setExpanded] = useState(false)
   const [preview, setPreview] = useState<DeferTarget>()
   const panel = useRef<HTMLDivElement>(null)
-  const category = categories.find(c => c.id === preview?.task.category)
+  const category = findCategory(categories, preview?.task.category)
   // Each date previews its outgoing change. The last date shows how it got here.
   const index = preview ? stops.findIndex(t => t.id === preview.task.id) : -1
   const from = Math.min(index, stops.length - 2)

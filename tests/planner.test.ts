@@ -165,3 +165,13 @@ test('备份往返保留分类顺序和规则，拒绝未知引用、重复 ID �
   throws(() => parse({ tasks: [task('a'), task('a')] }), /重复/)
   throws(() => parse({ rules: [fixed, fixed] }), /重叠/)
 })
+
+test('备份接受表单上限，超过任意一项就拒绝', () => {
+  const max = task('max', { title: '题'.repeat(120), notes: '注'.repeat(2000), minutes: 1440 })
+  const data = { ...board(max), rules: [{ ...fixed, schedule: { count: 99 } }] }
+  deepEqual(parseBackup(JSON.stringify(data)), data)
+  for (const patch of [{ title: max.title + '题' }, { notes: max.notes + '注' }, { minutes: 1441 }]) {
+    throws(() => parseBackup(JSON.stringify(board({ ...max, ...patch }))), /标题、备注或预计用时/)
+  }
+  throws(() => parseBackup(JSON.stringify({ ...data, rules: [{ ...fixed, schedule: { count: 100 } }] })), /每周次数/)
+})

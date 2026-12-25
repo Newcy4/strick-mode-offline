@@ -11,3 +11,7 @@ export function categoryOptions({ customCategories = [], categoryOrder }: Catego
   const rank = new Map(categoryOrder.map((id, i) => [id, i]))
   return options.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size))
 }
+
+export function findCategory(options: CategoryOption[], id: string | undefined) {
+  return options.find(option => option.id === id)
+}

@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
-import type { CategoryOption } from './categories'
+import { findCategory, type CategoryOption } from './categories'
 import { activeTasks } from './planner'
 import { project } from './repeats'
 import type { Planner, Task } from './domain/model'
 import { duration, weekOf, weekday, weekdays } from './domain/date'
+import { limits } from './domain/limits'
 
 function weeklySuggestions(data: Planner, today: string) {
   const week = weekOf(today)
@@ -56,7 +57,7 @@ export function TaskNameInput({ value, today, source, categories, change, reuse 
   }
 
   return <div className="task-name">
-    <input autoFocus required maxLength={120} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
+    <input autoFocus required maxLength={limits.taskTitle} aria-label="任务名称" className="task-input" placeholder="想做点什么？"
       value={value} autoComplete="off" role={source ? 'combobox' : undefined}
       aria-autocomplete={source ? 'list' : undefined} aria-expanded={source && visible}
       aria-controls={visible ? 'task-suggestions' : undefined}
@@ -87,7 +88,7 @@ export function TaskNameInput({ value, today, source, categories, change, reuse 
       <div className="suggestions-caption">本周任务<span>选择后复用配置</span></div>
       <div key={prefix} role="listbox" id="task-suggestions" aria-label="本周任务">
         {matches.map((task, i) => {
-          const category = categories.find(c => c.id === task.category)
+          const category = findCategory(categories, task.category)
           return <div key={task.id} role="option" id={'suggestion-' + i} aria-selected={index === i}
             className={category?.tone} onClick={() => select(task)}>
             <i />

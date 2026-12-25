@@ -3,7 +3,7 @@ import { CalendarClock, CalendarDays, Check, Clock3, Copy, Inbox, LockKeyhole, T
 import { DatePicker } from './components/DatePicker'
 import { TimePicker } from './components/TimePicker'
 import { GoalSymbol } from './GoalIcon'
-import { categoryOptions } from './categories'
+import { categoryOptions, findCategory } from './categories'
 import { CategorySettings } from './CategorySettings'
 import { canSchedule, type PlanChange } from './planner'
 import { ActualTimeFields } from './TaskTime'
@@ -15,6 +15,7 @@ import { PriorityPicker } from './Priority'
 import { TaskNameInput } from './TaskNameInput'
 import type { Goal, Planner, Task, WeeklyRule } from './domain/model'
 import { addDays, elapsed, weekOf, weekday } from './domain/date'
+import { limits } from './domain/limits'
 
 type EditorProps = {
   data: Planner
@@ -38,14 +39,14 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const categories = categoryOptions(data)
   const [categoryDialog, setCategoryDialog] = useState<'create' | 'manage'>()
   const [task, setTask] = useState(initial)
-  const category = categories.some(c => c.id === task.category) ? task.category : 'work'
+  const category = findCategory(categories, task.category)?.id ?? 'work'
   // A category transfer can update the rule while its editor stays open.
   const original = draft?.previous
   const previous = original && data.rules.find(r => r.id === original.id && r.start === original.start)
   const schedule = previous?.schedule
   const goal = goals.find(g => g.id === task.goalId)
   const [pattern, setPattern] = useState<Pattern>(schedule && 'days' in schedule ? 'days' : draft ? 'count' : 'once')
-  const [amount, setAmount] = useState(String(schedule && 'count' in schedule ? schedule.count : (goal?.cycle === 'week' ? Math.min(goal.target, 99) : 1)))
+  const [amount, setAmount] = useState(String(schedule && 'count' in schedule ? schedule.count : (goal?.cycle === 'week' ? Math.min(goal.target, limits.weeklyCount) : 1)))
   const [customCount, setCustomCount] = useState(false)
   const [days, setDays] = useState(schedule && 'days' in schedule ? schedule.days : [weekday(initial.date || cursor)])
   const monday = weekOf(cursor)[0]
@@ -58,7 +59,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
   const invalidStop = repeating && !!stopOn && stopOn < minStop
   const invalidTime = !repeating && !!task.actual && !elapsed(task.actual)
   const invalidDate = !repeating && !!task.id && !canSchedule(initial, task.date, today)
-  const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= 1440
+  const validMinutes = Number.isInteger(task.minutes) && task.minutes >= 0 && task.minutes <= limits.plannedMinutes
   const canSave = !invalidStop && validMinutes && !!task.title.trim() && !invalidTime && !invalidDate && (pattern !== 'days' || !!days.length)
   const [creating, setCreating] = useState(false)
   const [planAnchor, setPlanAnchor] = useState<HTMLButtonElement>()
@@ -68,7 +69,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
     {history}
     <section className="cancel-record" aria-label="取消记录">
       <h3>{task.title}</h3>
-      <small>{task.date || '任务池'} · {categories.find(c => c.id === category)?.label}{goal && ' · ' + goal.title}</small>
+      <small>{task.date || '任务池'} · {findCategory(categories, category)?.label}{goal && ' · ' + goal.title}</small>
       <div>
         <strong><LockKeyhole />已取消</strong>
         <time>{operationTime(task.cancellation.at)}</time>
@@ -129,7 +130,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         <PatternPicker pattern={pattern} locked={!!draft} setPattern={next => {
           if (pattern === 'once') {
             if (!task.id) setStart(weekOf(task.date || cursor)[0])
-            if (!customCount && goal?.cycle === 'week') setAmount(String(Math.min(99, goal.target)))
+            if (!customCount && goal?.cycle === 'week') setAmount(String(Math.min(limits.weeklyCount, goal.target)))
             setDays([weekday(task.date || cursor)])
           }
           setPattern(next)
@@ -163,7 +164,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
       <div className="field"><strong><Clock3 />预计用时（分钟）</strong>
         <div className="dates">
           {[15, 30, 45, 60].map(n => <button key={n} type="button" aria-pressed={task.minutes === n} onClick={() => update({ minutes: n })}>{n}</button>)}
-          <input aria-label="预计用时" type="number" placeholder="不限" min="0" max="1440" value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
+          <input aria-label="预计用时" type="number" placeholder="不限" min="0" max={limits.plannedMinutes} value={task.minutes || ''} onChange={e => update({ minutes: Number(e.target.value) })} />
         </div>
       </div>
       {repeating && <div className="repeat-stop">
@@ -184,7 +185,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         <GoalSymbol icon={goal?.icon} />
         <select aria-label="关联目标" value={task.goalId ?? ''} onChange={e => {
           const linked = goals.find(g => g.id === e.target.value)
-          if (!customCount && !previous && linked?.cycle === 'week') setAmount(String(Math.min(99, linked.target)))
+          if (!customCount && !previous && linked?.cycle === 'week') setAmount(String(Math.min(limits.weeklyCount, linked.target)))
           update({ goalId: linked?.id })
         }}>
           <option value="">不关联目标</option>
@@ -192,7 +193,7 @@ export function Editor({ data, saveCategories, cursor, draft, saveRule, newGoal,
         </select>
         <button type="button" onClick={() => setCreating(true)}><Plus />新建目标</button>
       </div>
-      <textarea aria-label="备注" maxLength={2000} placeholder="添加备注…" value={task.notes} onChange={e => update({ notes: e.target.value })} />
+      <textarea aria-label="备注" maxLength={limits.notes} placeholder="添加备注…" value={task.notes} onChange={e => update({ notes: e.target.value })} />
       <footer>
         {task.id && !repeating && <>
           <button type="button" aria-label="删除任务" title={task.previousId ? '删除本次安排，恢复上一步' : '删除任务'} className="icon danger" onClick={remove}><Trash2 /></button>

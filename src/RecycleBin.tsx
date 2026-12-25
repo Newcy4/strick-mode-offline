@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CalendarDays, Check, Clock3, Inbox, RotateCcw, Trash2 } from 'lucide-react'
 import { Dialog } from './Dialog'
-import type { CategoryOption } from './categories'
+import { findCategory, type CategoryOption } from './categories'
 import { expiresAt } from './trash'
 import type { DeletedTask } from './domain/model'
 import { addDays, dateKey } from './domain/date'
@@ -43,7 +43,7 @@ export function RecycleBin({ items, categories, today, close, restore, empty }: 
       {!!items.length && <ul>
         {items.map(item => {
           const { task } = item
-          const category = categories.find(c => c.id === task.category)!
+          const category = findCategory(categories, task.category)!
           return <li key={item.id} className={category.tone}>
             <div>
               <strong title={task.title}>{task.done && <Check aria-label="已完成" />}{task.title}</strong>

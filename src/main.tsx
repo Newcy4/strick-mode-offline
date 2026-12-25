@@ -8,7 +8,7 @@ import {
 import { GoalSymbol } from './GoalIcon'
 import { NotePreview } from './NotePreview'
 import { activeTasks, latestTasks, canSchedule, isOverdue, type PlanChange, move, priorCards, successors, type View } from './planner'
-import { categoryOptions } from './categories'
+import { categoryOptions, findCategory } from './categories'
 import { BackupImport } from './BackupImport'
 import { Editor } from './Editor'
 import { PoolList } from './PoolList'
@@ -53,8 +53,8 @@ function App() {
   const [view, setView] = useState<View>('week')
   const [filter, setCategory] = useState<Category | 'all'>('all')
   const categories = categoryOptions(stored)
-  const category = categories.some(c => c.id === filter) ? filter : 'all'
-  const categoryFor = (id: Category) => categories.find(c => c.id === id) ?? categories[0]
+  const category = findCategory(categories, filter)?.id ?? 'all'
+  const categoryFor = (id: Category) => findCategory(categories, id) ?? categories[0]
   const [hideDone, setHideDone] = useState(false)
   const [finishing, setFinishing] = useState<Task[]>([])
   const [collapsed, setCollapsed] = useState(false)

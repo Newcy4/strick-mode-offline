@@ -4,7 +4,7 @@ import {
   compareWindows, dayKind, defaultRules, scheduleDay, scheduleRules, validRules, windowError,
   type DayKind, type ScheduleResult, type ScheduleRules, type TimeWindow,
 } from './autoSchedule'
-import type { CategoryOption } from './categories'
+import { findCategory, type CategoryOption } from './categories'
 import { TimePicker } from './components/TimePicker'
 import { AnchoredDialog } from './Dialog'
 import { useDrag } from './drag'
@@ -185,8 +185,8 @@ export function ScheduleButton({ date, active, categories, filter, apply }: Sche
   const rows = preview ? active.filter(t => preview.starts.has(t.id))
     .map(task => ({ task, start: preview.starts.get(task.id)! }))
     .sort((a, b) => a.start.localeCompare(b.start)) : []
-  const scope = categories.find(c => c.id === filter)?.label ?? '全部分类'
-  const ordered = rules.categories.map(id => categories.find(c => c.id === id)!)
+  const scope = findCategory(categories, filter)?.label ?? '全部分类'
+  const ordered = rules.categories.map(id => findCategory(categories, id)!)
   return <>
     <button className="schedule-trigger" aria-haspopup="dialog" aria-expanded={!!anchor}
       title={rules.pendingOnly ? '单击设置排程，双击安排待定任务' : '单击设置排程，双击重排未完成任务'} onClick={e => {

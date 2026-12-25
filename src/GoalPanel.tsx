@@ -9,6 +9,7 @@ import { TaskTick, type TimeTarget } from './TaskTime'
 import { inRepeatWeek, occurrence, stackPool } from './repeats'
 import { cycleNames, type Cycle, type Goal, type Planner, type Task } from './domain/model'
 import { weekOf } from './domain/date'
+import { limits } from './domain/limits'
 
 type GoalFormProps = {
   initial?: Goal
@@ -39,7 +40,7 @@ export function GoalForm({ initial, close, save, remove }: GoalFormProps) {
     }}>
       <div className="goal-name">
         <IconButton value={icon} title={title} change={setIcon} />
-        <input className="task-input" autoFocus required maxLength={40} aria-label="目标名称" placeholder="想达成什么？例如，坚持运动"
+        <input className="task-input" autoFocus required maxLength={limits.goalTitle} aria-label="目标名称" placeholder="想达成什么？例如，坚持运动"
           value={title} onChange={e => setTitle(e.target.value)} />
       </div>
       <div className="field"><strong>如何更新进度</strong>
@@ -55,7 +56,7 @@ export function GoalForm({ initial, close, save, remove }: GoalFormProps) {
       <div className="goal-values">
         {manual && <label>当前进度<input type="number" min="0" step="any" required value={value} onChange={e => setValue(e.target.value)} /></label>}
         <label>{manual ? '目标值' : '计划完成任务数'}<input type="number" min={manual ? 0.01 : 1} step={manual ? 'any' : 1} required value={target} onChange={e => setTarget(e.target.value)} /></label>
-        {manual && <label>单位<input maxLength={6} required value={unit} onChange={e => setUnit(e.target.value)} /></label>}
+        {manual && <label>单位<input maxLength={limits.goalUnit} required value={unit} onChange={e => setUnit(e.target.value)} /></label>}
       </div>
       <p className="goal-hint">{manual ? '按累计值记录，关联任务不会改变进度。' : '每完成 1 项关联任务，按安排日期计入 1 项。任务池中的任务暂不计入。'}</p>
       {confirm ? <div className="confirm">

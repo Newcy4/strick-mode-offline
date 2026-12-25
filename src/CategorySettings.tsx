@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Check, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
-import { categoryOptions, type CategoryOption } from "./categories";
+import { categoryOptions, findCategory, type CategoryOption } from "./categories";
 import { useDrag } from "./drag";
 import { Dialog } from "./Dialog";
 import { tones, type Category, type CustomCategory, type Planner, type Tone } from "./domain/model";
+import { limits } from "./domain/limits";
 
 export function Swatches({
   tone,
@@ -147,7 +148,7 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
       data.tasks.some((t) => t.category === current.id) ||
       data.trash?.some((item) => item.task.category === current.id) ||
       data.rules.some((r) => r.template.category === current.id);
-    const target = options.find((c) => c.id === destination);
+    const target = findCategory(options, destination);
     function remove(category: CustomCategory) {
       if (used && !target) return;
       const next = target?.id ?? "work";
@@ -245,7 +246,7 @@ export function CategorySettings({ mode, data, selected, close, save, reorder }:
           placeholder="输入分类名称"
           aria-label="分类名称"
           required
-          maxLength={8}
+          maxLength={limits.categoryName}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />

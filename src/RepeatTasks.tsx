@@ -4,6 +4,7 @@ import { Dialog } from './Dialog'
 import { description, isOpenRule } from './repeats'
 import type { Goal, WeeklyRule } from './domain/model'
 import { weekdays } from './domain/date'
+import { limits } from './domain/limits'
 
 export type RepeatDraft = { previous?: WeeklyRule; goalId?: string }
 export type Pattern = 'once' | 'count' | 'days'
@@ -27,8 +28,8 @@ export function PatternPicker({ pattern, setPattern, locked, amount, setAmount, 
     {pattern === 'count' && <div className="repeat-count">
       每周
       <button type="button" aria-label="减少次数" onClick={() => setAmount(String(Math.max(1, Number(amount) - 1)))}>−</button>
-      <input type="number" required min={1} max={99} aria-label="每周次数" value={amount} onChange={e => setAmount(e.target.value)} />
-      <button type="button" aria-label="增加次数" onClick={() => setAmount(String(Math.min(99, Number(amount) + 1)))}>+</button>
+      <input type="number" required min={1} max={limits.weeklyCount} aria-label="每周次数" value={amount} onChange={e => setAmount(e.target.value)} />
+      <button type="button" aria-label="增加次数" onClick={() => setAmount(String(Math.min(limits.weeklyCount, Number(amount) + 1)))}>+</button>
       次，先放入任务池
     </div>}
     {pattern === 'days' && <div className="repeat-days">

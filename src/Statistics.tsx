@@ -5,6 +5,7 @@ import { GoalSymbol } from './GoalIcon'
 import { ProgressRing } from './Calendar'
 import { Dialog } from './Dialog'
 import { isOverdue, taskMinutes, type View } from './planner'
+import { findCategory } from './categories'
 import { report, type Group } from './report'
 import type { Planner } from './domain/model'
 import { addDays, dayNumber, duration, monthNumber, monthStart, monthTitle, weekdays } from './domain/date'
@@ -123,7 +124,7 @@ function DeferralSummary({ deferrals, categories, today }: Pick<Report, 'deferra
     </div>
     {count > 0 && <p>按推迟前的安排日期统计，点击任务查看完整记录。</p>}
     {(showAll ? rows : rows.slice(0, 3)).map(({ task, from, count, total, stops }) => {
-      const category = categories.find(c => c.id === task.category)
+      const category = findCategory(categories, task.category)
       const open = expanded === task.id
       const status = task.cancellation ? '已取消' : task.done ? '已完成' : !task.date ? '待安排' : isOverdue(task, today) ? '已过期' : '待完成'
       const crossYear = task.date && task.date.slice(0, 4) !== from.slice(0, 4)
@@ -159,7 +160,7 @@ function TaskBreakdown({ item, categories, close, openDay, mode }: {
           <button key={s} aria-pressed={s === status} onClick={() => setStatus(s)}>{s} {[item.total, item.done, item.total - item.done][i]}</button>)}
       </div> : <p className="stat-subtitle">已完成 {item.total} 项 · {mode === 'compare'
         ? '仅含同时记录预计和实际用时的任务' : compactTime(item.minutes) || '未估时'}</p>}
-      {shown.map(t => <button key={t.id} className={categories.find(c => c.id === t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
+      {shown.map(t => <button key={t.id} className={findCategory(categories, t.category)?.tone} onClick={() => openDay(t.date)} title="查看当天安排">
         <span>{shortDate(t.date)}</span>
         <i aria-label={t.done ? '已完成' : '待完成'}>{t.done && <Check />}</i>
         <strong>{t.title}</strong>

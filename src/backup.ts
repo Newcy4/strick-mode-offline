@@ -5,6 +5,7 @@ import { includesSlot } from './repeats'
 import { pruneTrash } from './trash'
 import { cycleNames, tones, type Planner, type Task, type WeeklyRule } from './domain/model'
 import { addDays, elapsed, isTime, weekday } from './domain/date'
+import { limits } from './domain/limits'
 
 function check(valid: unknown, message: string): asserts valid {
   if (!valid) throw new Error(message)
@@ -53,7 +54,7 @@ export function parseBackup(source: string): Planner {
     const where = '第 ' + (i + 1) + ' 个自定义分类'
     check(object(c) && typeof c.id === 'string' && /^custom-\S+$/.test(c.id) && tone(c.tone), where + '的 ID 或颜色无效。')
     unique(categories, c.id, where)
-    check(text(c.label, 8) && !labels.has(c.label.trim().toLowerCase()), where + '的名称无效或重复。')
+    check(text(c.label, limits.categoryName) && !labels.has(c.label.trim().toLowerCase()), where + '的名称无效或重复。')
     labels.add(c.label.trim().toLowerCase())
   }
   if (data.categoryOrder !== undefined) {
@@ -65,12 +66,12 @@ export function parseBackup(source: string): Planner {
   const goals = new Set<string>()
   for (const [i, g] of data.goals.entries()) {
     const where = '第 ' + (i + 1) + ' 个目标'
-    check(object(g) && text(g.title, 40) && flag(g.demo), where + '的格式或名称无效。')
+    check(object(g) && text(g.title, limits.goalTitle) && flag(g.demo), where + '的格式或名称无效。')
     unique(goals, g.id, where)
     check(typeof g.cycle === 'string' && Object.hasOwn(cycleNames, g.cycle) &&
       Number.isFinite(g.target) && g.target > 0, where + '的周期或目标值无效。')
     if (g.manual !== undefined) {
-      check(object(g.manual) && g.cycle === 'total' && text(g.manual.unit, 6) &&
+      check(object(g.manual) && g.cycle === 'total' && text(g.manual.unit, limits.goalUnit) &&
         Number.isFinite(g.manual.value) && g.manual.value >= 0, where + '的手动进度无效。')
     } else check(Number.isInteger(g.target), where + '的任务数应为整数。')
     if (g.icon !== undefined) {
@@ -80,8 +81,8 @@ export function parseBackup(source: string): Planner {
   }
 
   function template(t: WeeklyRule['template'], where: string) {
-    check(object(t) && text(t.title, 120) && typeof t.notes === 'string' && t.notes.length <= 2000 &&
-      integer(t.minutes, 0, 1440), where + '的标题、备注或预计用时无效。')
+    check(object(t) && text(t.title, limits.taskTitle) && typeof t.notes === 'string' && t.notes.length <= limits.notes &&
+      integer(t.minutes, 0, limits.plannedMinutes), where + '的标题、备注或预计用时无效。')
     check(t.plannedStart === undefined || isTime(t.plannedStart), where + '的预计开始时间无效。')
     check(validPriority(t.priority), where + '的优先级无效。')
     check(categories.has(t.category), where + '使用了不存在的分类。')
@@ -104,7 +105,7 @@ export function parseBackup(source: string): Planner {
     if ('days' in s) {
       check(!('count' in s) && Array.isArray(s.days) && s.days.length > 0 && s.days.every(d => integer(d, 0, 6)) &&
         new Set(s.days).size === s.days.length, where + '的固定星期无效。')
-    } else check(integer(s.count, 1, 99), where + '的每周次数应为 1 到 99。')
+    } else check(integer(s.count, 1, limits.weeklyCount), where + '的每周次数应为 1 到 ' + limits.weeklyCount + '。')
     const revisions = series.get(rule.id) ?? []
     revisions.push(rule)
     series.set(rule.id, revisions)
@@ -143,7 +144,7 @@ export function parseBackup(source: string): Planner {
   for (const id of data.skipped) {
     unique(ids, id, '跳过记录')
     const match = /^.+:(\d{4}-\d{2}-\d{2}):(\d+)$/.exec(id)
-    check(match && monday(match[1]) && integer(Number(match[2]), 0, 98), '跳过记录中的重复任务编号无效。')
+    check(match && monday(match[1]) && integer(Number(match[2]), 0, limits.weeklyCount - 1), '跳过记录中的重复任务编号无效。')
   }
   check(data.trash === undefined || Array.isArray(data.trash), '回收站格式错误。')
   const deletedIds = new Set<string>()
@@ -164,7 +165,7 @@ export function parseBackup(source: string): Planner {
 
 function validateOccurrence(task: Task, series: Map<string, WeeklyRule[]> | undefined, where: string) {
   const r = task.repeat!
-  check(object(r) && text(r.id) && monday(r.week) && flag(r.adjusted) && integer(r.slot, 0, 98) &&
+  check(object(r) && text(r.id) && monday(r.week) && flag(r.adjusted) && integer(r.slot, 0, limits.weeklyCount - 1) &&
     task.id === [r.id, r.week, r.slot].join(':'), where + '的重复信息无效。')
   if (!series) return // A deleted occurrence can outlive its rule.
   check(series.get(r.id)?.some(rule => includesSlot(rule, r.week, r.slot)), where + '与重复规则不匹配。')
